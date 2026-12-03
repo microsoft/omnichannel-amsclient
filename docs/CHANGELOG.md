@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Load the installed AMS version from regional `livechatwidget/amsclient` paths while retaining the existing CDN fallback.
+- Load the exact AMS version from the regional CDN and fail if the iframe cannot initialize.
 
 ## [0.2.0] - 2026-08-12
 

@@ -221,7 +221,7 @@ npm run lint               # ESLint
 - **Pull Request**: Build + test + lint (GitHub Actions, Node 22)
 - **npm Release**: Publish main builds and official releases to npm with provenance
 - **GitHub Release**: Create release notes and attach the published npm tarball for official `v*` tags
-- **CDN Release**: Upload versioned and `latest` bundles to Azure Blob Storage
+- **CDN Release**: Upload versioned bundles to Azure Blob Storage
 - **Azure Pipelines**: Component Governance scan
 
 ## Releasing

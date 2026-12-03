@@ -87,7 +87,7 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 ### CDN Release
 
-The `CDN Release` workflow also starts from the `v*` tag. It uploads the versioned bundle and updates the Production `latest` bundle.
+The `CDN Release` workflow runs on `main`, `v*` tags, and manual dispatch. It uploads only the versioned bundle. It does not update the Production `latest` bundle.
 
 Before tag creation, make sure that the Production environment and Azure Storage secrets are available.
 
@@ -110,7 +110,7 @@ npm view @microsoft/omnichannel-amsclient@0.2.0-main.abc1234 version
 gh release view "v$VERSION" --repo microsoft/omnichannel-amsclient
 
 # Check the versioned CDN bundle
-curl -I "https://comms.omnichannelengagementhub.com/ams/$VERSION/iframe.html"
+curl -I "https://oc-cdn-ocprod.azureedge.net/livechatwidget/amsclient/$VERSION/iframe.html"
 ```
 
 ### Tag Format

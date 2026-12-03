@@ -17,7 +17,7 @@ describe('createAMSClient', () => {
         expect(client.constructor.name).toEqual(FramedClient.name);;
         expect(FramedClient).toHaveBeenCalledWith(
             expect.anything(),
-            expect.objectContaining({ baseUrl: 'https://comms.omnichannelengagementhub.com/ams' })
+            expect.objectContaining({ baseUrl: 'https://oc-cdn-ocprod.azureedge.net/livechatwidget/amsclient' })
         );
     });
 
