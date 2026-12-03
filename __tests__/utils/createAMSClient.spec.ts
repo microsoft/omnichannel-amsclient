@@ -15,6 +15,10 @@ describe('createAMSClient', () => {
         });
 
         expect(client.constructor.name).toEqual(FramedClient.name);;
+        expect(FramedClient).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ baseUrl: 'https://comms.omnichannelengagementhub.com/ams' })
+        );
     });
 
     it('Creating AMSClient on framedless mode should return FramedlessClient', async () => {

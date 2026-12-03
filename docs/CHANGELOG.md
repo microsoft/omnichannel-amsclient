@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Load the installed AMS version from regional `livechatwidget/amsclient` paths while retaining the existing CDN fallback.
+
 ## [0.2.0] - 2026-08-12
 
 ### Changed

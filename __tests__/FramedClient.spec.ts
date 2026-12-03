@@ -14,6 +14,39 @@ describe('FramedClient', () => {
         jest.clearAllMocks();
     });
 
+    it.each([
+        ['https://oc-cdn-public.azureedge.net/livechatwidget/amsclient', require('../package.json').version],
+        ['https://comms.omnichannelengagementhub.com/ams', 'latest'],
+        ['https://custom.example.com/ams', 'latest'],
+    ])('loads the iframe from %s with version %s', async (baseUrl, version) => {
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const loading = (client as any).loadIframe();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        expect(iframe.src).toContain(`${baseUrl}/${version}/iframe.html?`);
+        iframe.dispatchEvent(new Event('load'));
+        await loading;
+        client.dispose();
+    });
+
+    it('accepts messages only from the iframe origin or the host origin', async () => {
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const client = new FramedClient(undefined, { baseUrl });
+        const clientId = (client as any).clientId;
+        const source = window;
+        await client.handleEvent(new MessageEvent('message', { origin: 'https://oc-cdn-public.azureedge.net.evil.example', data: { clientId }, source }));
+        expect((client as any).targetWindow).toBeUndefined();
+        await client.handleEvent(new MessageEvent('message', { origin: 'https://oc-cdn-public.azureedge.net', data: { clientId }, source }));
+        expect((client as any).targetWindow).toBe(source);
+
+        const otherClient = new FramedClient(undefined, { baseUrl: 'https://oc-cdn-public.azureedge.net.evil.example/livechatwidget/amsclient' });
+        await otherClient.handleEvent(new MessageEvent('message', {
+            origin: 'https://oc-cdn-public.azureedge.net',
+            data: { clientId: (otherClient as any).clientId },
+            source
+        }));
+        expect((otherClient as any).targetWindow).toBeUndefined();
+    });
+
     it('FramedClient.setup() should call loadIframe()', async () => {
         const client = new FramedClient();
 

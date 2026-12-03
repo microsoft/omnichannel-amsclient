@@ -24,12 +24,12 @@ export enum LoadIframeState {
     NotLoaded
 }
 
+export const supportsRegionalVersionedIframe = true;
+
 interface RequestCallback {
     resolve: CallableFunction,
     reject: CallableFunction
 }
-
-const version = sdkVersion || 'latest';
 
 const iframePrefix = 'Microsoft_Omnichannel_AMSClient_Iframe_Window';
 
@@ -269,7 +269,8 @@ class FramedClient {
     }
 
     public async handleEvent(event: MessageEvent): Promise<void> {  // eslint-disable-line @typescript-eslint/no-explicit-any
-        if (event.origin !== this.origin && !this.baseUrl.includes(event.origin)) {
+        const iframeOrigin = new URL(this.baseUrl || window.location.href, window.location.href).origin;
+        if (event.origin !== this.origin && event.origin !== iframeOrigin) {
             return;
         }
 
@@ -374,6 +375,9 @@ class FramedClient {
             /* istanbul ignore next */
             const iframeElement: HTMLIFrameElement = document.createElement('iframe');
             iframeElement.id = this.iframeId;
+            const version = sdkVersion || (this.baseUrl.endsWith('/livechatwidget/amsclient')
+                ? require('../package.json').version // eslint-disable-line @typescript-eslint/no-var-requires
+                : 'latest');
             iframeElement.src = `${this.baseUrl}/${version}/iframe.html?clientId=${this.clientId}&debug=${this.debug}&telemetry=true`;
             //controlling iframe state to prevent clashing calls
             this.loadIframeState = LoadIframeState.Loading;
