@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Load the exact AMS version from the regional CDN and fail if the iframe cannot initialize.
+- The default iframe origin changes from `comms.omnichannelengagementhub.com` to `oc-cdn-ocprod.azureedge.net`. Update host CSP `frame-src` rules to allow the new origin.
+- `setup()` now rejects if the iframe handshake does not complete; an iframe load event alone no longer completes setup.
+- A second framed client with `multiClient` disabled now rejects if the default iframe ID is already in use.
 
 ## [0.2.0] - 2026-08-12
 

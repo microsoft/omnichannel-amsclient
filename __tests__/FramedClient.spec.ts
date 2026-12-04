@@ -73,6 +73,7 @@ describe('FramedClient', () => {
     it('rejects an iframe error and can retry the same exact version', async () => {
         const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
         const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const handleEvent = jest.spyOn(client, 'handleEvent');
         const loading = client.setup();
         const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
         iframe.dispatchEvent(new Event('error'));
@@ -88,7 +89,35 @@ describe('FramedClient', () => {
                 eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
         }));
         await expect(retry).resolves.toBeUndefined();
+        expect(handleEvent).toHaveBeenCalledTimes(1);
         client.dispose();
+        window.dispatchEvent(new MessageEvent('message', { data: { clientId: (client as any).clientId } }));
+        expect(handleEvent).toHaveBeenCalledTimes(1);
+        const afterDispose = client.setup();
+        const newIframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        window.dispatchEvent(new MessageEvent('message', {
+            origin: new URL(baseUrl).origin,
+            source: newIframe.contentWindow,
+            data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        await expect(afterDispose).resolves.toBeUndefined();
+        expect(handleEvent).toHaveBeenCalledTimes(2);
+        client.dispose();
+        handleEvent.mockRestore();
+    });
+
+    it('rejects a second default client without removing the first client iframe', async () => {
+        const first = new FramedClient();
+        const second = new FramedClient();
+        const loading = first.setup();
+        const iframe = document.getElementById((first as any).iframeId) as HTMLIFrameElement;
+        const firstResult = expect(loading).rejects.toThrow('was disposed before the handshake');
+        await expect(second.setup()).rejects.toThrow('iframe ID is already in use');
+        second.dispose();
+        expect(document.getElementById(iframe.id)).toBe(iframe);
+        first.dispose();
+        await firstResult;
     });
 
     it('accepts messages only from the iframe origin or the host origin', async () => {

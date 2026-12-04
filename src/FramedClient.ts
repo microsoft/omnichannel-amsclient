@@ -49,6 +49,8 @@ class FramedClient {
     private cancelIframeLoading?: () => void;
     private iframeElement?: HTMLIFrameElement;
     private scenarioMarker?: ScenarioMarker;
+    private messageListener = (event: MessageEvent): void => { void this.handleEvent(event); };
+    private messageListenerRegistered = false;
 
     constructor(logger: AMSLogger | undefined = undefined, framedClientConfig: FramedClientConfig | undefined = undefined) {
         this.runtimeId = uuidv4();
@@ -87,10 +89,13 @@ class FramedClient {
 
         this.debug && console.log(`[FramedClient][setup]`);
         this.debug && console.time('ams:setup');
-        this.onMessageEvent((event: MessageEvent) => this.handleEvent(event));  // eslint-disable-line @typescript-eslint/no-explicit-any
-
         if (!platform.isBrowser()) {
             throw new Error('FramedMode was used in non-Web platform');
+        }
+
+        if (!this.messageListenerRegistered) {
+            this.onMessageEvent(this.messageListener);
+            this.messageListenerRegistered = true;
         }
 
         if (this.loadIframeState !== LoadIframeState.Loaded) {
@@ -336,6 +341,10 @@ class FramedClient {
 
     public dispose(): void {
         this.cancelIframeLoading?.();
+        if (this.messageListenerRegistered) {
+            window.removeEventListener('message', this.messageListener, true);
+            this.messageListenerRegistered = false;
+        }
         this.iframeLoading = undefined;
         this.iframeElement?.remove();
         this.iframeElement = undefined;
