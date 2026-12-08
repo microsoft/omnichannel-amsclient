@@ -16,7 +16,7 @@ export default createAMSClient;
   }
 
   // Check existence of global objects to avoid overwrite/clashing
-  if (!Reflect.has(window, "Microsoft")) {
+  if (!("Microsoft" in (window as object))) {
     window.Microsoft = {};
   }
 

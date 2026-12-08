@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Update development dependencies and remove the Jest and ts-jest overrides.
+- Register `window.Microsoft` without using `Reflect`.
+- Add fallback messages when API calls reject with values that have no string message.
+
 ## [0.2.0] - 2026-08-12
 
 ### Changed
