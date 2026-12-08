@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Main-branch prereleases now publish with the `next` npm dist-tag; stable release tags remain on `latest`.
+- Main-branch prereleases now publish with the `next` npm dist-tag; stable release tags use `latest`. Existing dist-tags do not change.
 
 ## [0.2.0] - 2026-08-12
 
