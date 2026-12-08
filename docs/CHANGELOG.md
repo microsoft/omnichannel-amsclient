@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Main-branch prereleases now publish with the `next` npm dist-tag; stable release tags remain on `latest`.
+
 ## [0.2.0] - 2026-08-12
 
 ### Changed

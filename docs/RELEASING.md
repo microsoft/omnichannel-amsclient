@@ -14,11 +14,11 @@ Every push to `main` automatically publishes a dev version to npm:
       branch + short commit SHA (via version-from-git)
 ```
 
-- **npm dist-tag**: `latest`
+- **npm dist-tag**: `next`
 - **Install**: Use the exact version from the workflow output, such as `npm install @microsoft/omnichannel-amsclient@0.2.0-main.abc1234`
 - **Triggered by**: Any merge/push to the `main` branch
 
-The workflow intentionally moves `latest` to each `main` prerelease. An unqualified install (`npm install @microsoft/omnichannel-amsclient`) can receive a prerelease. There is no `@main` dist-tag — the workflow does not create one.
+The workflow publishes each `main` prerelease with the `next` dist-tag. An unqualified install (`npm install @microsoft/omnichannel-amsclient`) continues to select `latest`, which is reserved for stable releases. There is no `@main` dist-tag — the workflow does not create one.
 
 ### Official Releases (Release PR and Tag)
 
@@ -50,7 +50,7 @@ PR_NUMBER=81
 
    Include `package.json`, `package-lock.json`, and `docs/CHANGELOG.md`. Merge the pull request only after all required checks pass.
 
-   The merge to `main` publishes a `VERSION-main.SHA` prerelease with the npm `latest` dist-tag. This publish is expected.
+   The merge to `main` publishes a `VERSION-main.SHA` prerelease with the npm `next` dist-tag. This publish is expected.
 
 5. **Get the pull-request merge commit.**
 
@@ -118,7 +118,7 @@ curl -I "https://comms.omnichannelengagementhub.com/ams/$VERSION/iframe.html"
 | Tag pattern | What publishes | npm dist-tag |
 |-------------|---------------|--------------|
 | `v*` (e.g. `v0.2.1`) | Release version from `package.json` | `latest` |
-| Push to `main` | Dev version `X.Y.Z-main.<sha>` | `latest` |
+| Push to `main` | Dev version `X.Y.Z-main.<sha>` | `next` |
 
 ### Hotfix Versions
 
