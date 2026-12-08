@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
 - Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.
 - Prerelease `v*-*` tags no longer start the npm or CDN release workflows.
+- Removed the `CDN Release` GitHub workflow. EV2 deploys the CDN bundles, so main pushes and release tags no longer upload to the CDN.
 - The stable release-notes check no longer counts Setext underlines, reference-title lines, HTML entities, or empty-text links as notes.
 
 ## [0.2.0] - 2026-08-12
