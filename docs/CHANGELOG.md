@@ -16,6 +16,13 @@ All notable changes to this project will be documented in this file.
 - In framed mode, new parents opt in with `replyOnFailure: true`: failed `getViewStatus`/`getView` requests reject, and `skypeTokenAuth` failures settle without rejection. For older parents the iframe preserves view failure replies without a request id, avoiding a false success with undefined file data.
 - Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. npm builds load `<baseUrl>/latest/iframe.html`, so parent and iframe versions can differ. Until the iframe is updated, create/upload failures lack `status` and view failures can still hang.
 - `instanceof AMSError` now works in the ES5 build, so the original status and request URL are no longer lost when an error is rethrown. The `RequestPath` telemetry field is now populated, with object ids and query strings redacted.
+### Changed
+
+- Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
+- Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
+- Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.
+- Prerelease `v*-*` tags no longer start the npm or CDN release workflows.
+- The stable release-notes check no longer counts Setext underlines, reference-title lines, HTML entities, or empty-text links as notes.
 
 ## [0.2.0] - 2026-08-12
 
