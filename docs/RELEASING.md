@@ -11,7 +11,7 @@ The build job validates release metadata, installs with `npm ci --ignore-scripts
 Every push to `main` automatically publishes a dev version to npm:
 
 ```
-0.2.0-main.abc1234
+0.2.0-main.gabc1234
       ^^^^^^^^^^^^
       branch + short commit SHA (prepared locally)
 ```
@@ -22,7 +22,7 @@ Every push to `main` automatically publishes a dev version to npm:
 
 Main publishes do not change `latest`. A stable version tag publishes `latest`.
 
-After each main publish, the workflow creates a GitHub prerelease `vVERSION-main.SHA` on that commit. It uses GitHub-generated notes and attaches no tarball. This workflow does not retag an existing version.
+After each main publish, the workflow creates a GitHub prerelease `vVERSION-main.gSHA` on that commit. The `g` before the 7-character commit SHA keeps the identifier valid SemVer when the SHA has only digits. It uses GitHub-generated notes and attaches no tarball. This workflow does not retag an existing version.
 
 ### Official Releases (Release PR and Tag)
 
@@ -54,7 +54,7 @@ PR_NUMBER=81
 
    Include `package.json`, `package-lock.json`, and `docs/CHANGELOG.md`. Merge the pull request only after all required checks pass.
 
-   The merge to `main` publishes a `VERSION-main.SHA` prerelease with the npm `next` dist-tag. It does not publish to `latest`.
+   The merge to `main` publishes a `VERSION-main.gSHA` prerelease with the npm `next` dist-tag. It does not publish to `latest`.
 
 5. **Get the pull-request merge commit.**
 
@@ -112,7 +112,7 @@ npm view @microsoft/omnichannel-amsclient dist-tags
 npm view "@microsoft/omnichannel-amsclient@$VERSION" version
 
 # Check a specific dev version
-npm view @microsoft/omnichannel-amsclient@0.2.0-main.abc1234 version
+npm view @microsoft/omnichannel-amsclient@0.2.0-main.gabc1234 version
 
 # Check the GitHub Release and its asset
 gh release view "v$VERSION" --repo microsoft/omnichannel-amsclient
@@ -126,7 +126,7 @@ curl -I "https://comms.omnichannelengagementhub.com/ams/$VERSION/iframe.html"
 | Tag pattern | What publishes | npm dist-tag |
 |-------------|---------------|--------------|
 | `v*` (e.g. `v0.2.1`) | Release version from `package.json` | `latest` |
-| Push to `main` | Beta version `X.Y.Z-main.<sha>` | `next` |
+| Push to `main` | Beta version `X.Y.Z-main.g<sha>` | `next` |
 | Push to `hotfix/*` | Hotfix version from `package.json` | `hotfix` |
 
 Manual runs on other refs fail before dependency installation. Stable tags must match a stable semantic version in `package.json`.
