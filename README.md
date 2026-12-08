@@ -137,12 +137,13 @@ Downloads the file content. Returns a `Blob`.
 `getViewStatus` and `getView` reject non-success HTTP responses. A failed download does not return the error body as a `Blob`.
 Operation errors preserve their existing message and expose the HTTP `status` when available.
 Their `requestUrl` excludes object IDs and query strings. Unrecognized request URLs are omitted.
-Failure telemetry and iframe error details use a fixed message with the available HTTP status, not the raw exception message.
+The updated iframe and frameless client use a fixed failure message with the available HTTP status, not the raw exception message.
 
 In framed mode, these changes require both the updated parent and the updated CDN iframe.
 New parents send `replyOnFailure: true`. Updated iframes return correlated view failures only for these parents.
 Older parents retain uncorrelated view failures to prevent false success with undefined file data.
 An older iframe can still return an HTTP error body as a successful `Blob` or leave a failed view request pending.
+An older iframe can also send raw failure telemetry. The updated parent still forwards that telemetry without sanitizing it.
 Framed `skypeTokenAuth` still resolves on failure. Frameless authentication rejects with the available HTTP status.
 
 ### `fetchBlob(contentUrl)`

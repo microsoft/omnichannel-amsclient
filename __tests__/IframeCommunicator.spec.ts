@@ -33,7 +33,8 @@ describe('IframeCommunicator', () => {
 
     it.each([
         ['framed', 'native'], ['framedless', 'native'],
-        ['framed', 'unknown-path'], ['framedless', 'unknown-path']
+        ['framed', 'unknown-path'], ['framedless', 'unknown-path'],
+        ['framed', 'backslash'], ['framedless', 'backslash']
     ] as const)('%s %s failure redacts response details and telemetry', async (mode, failureKind) => {
         const telemetry = jest.fn();
         const logger = new AMSLogger({ logClientSdkTelemetryEvent: telemetry });
@@ -55,9 +56,12 @@ describe('IframeCommunicator', () => {
                 } as MessageEvent);
             });
         }
-        const viewLocation = failureKind === 'native'
-            ? 'https://ams.example.test:1/v1/objects/synthetic-object-id/views/original?sig=synthetic-secret'
-            : 'https://ams.example.test/view/synthetic-object-id?sig=synthetic-secret';
+        const viewLocations = {
+            native: 'https://ams.example.test:1/v1/objects/synthetic-object-id/views/original?sig=synthetic-secret',
+            'unknown-path': 'https://ams.example.test/view/synthetic-object-id?sig=synthetic-secret',
+            backslash: 'https://ams.example.test\\synthetic-secret/v1/objects?sig=synthetic-secret'
+        };
+        const viewLocation = viewLocations[failureKind];
         global.fetch = failureKind === 'native'
             ? jest.fn().mockRejectedValue(new TypeError(`Failed to fetch ${viewLocation}`))
             : jest.fn().mockResolvedValue({ ok: false, status: 401, statusText: 'Unauthorized' });
@@ -70,7 +74,7 @@ describe('IframeCommunicator', () => {
         const requestUrl = failureKind === 'native'
             ? 'https://ams.example.test:1/v1/objects/{id}/views/original' : '';
         expect(failure).toMatchObject({ message: 'getView' });
-        if (failureKind === 'unknown-path') {
+        if (failureKind !== 'native') {
             expect(failure).not.toHaveProperty('requestUrl');
         }
         expect(telemetry).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({

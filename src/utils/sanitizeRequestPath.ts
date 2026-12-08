@@ -2,7 +2,7 @@
  * Redacts known AMS paths and omits unrecognized URLs instead of exposing file identifiers.
  */
 const sanitizeRequestPath = (url?: string): string => {
-    if (!url) {
+    if (!url || url.includes('\\')) {
         return '';
     }
 
