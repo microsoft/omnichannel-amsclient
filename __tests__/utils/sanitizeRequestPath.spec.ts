@@ -13,6 +13,13 @@ describe('sanitizeRequestPath', () => {
         ['https://ams.example/v1/objects/0-abc-123/views/synthetic-object-id', ''],
         ['https://user:secret@ams.example/v1/objects', ''],
         ['https://ams.example\\synthetic-secret/v1/objects', ''],
+        ['https://ams.example%5Csynthetic-secret/v1/objects', ''],
+        ['https://ams.example%5csynthetic-secret/v1/objects', ''],
+        ['https://%5Csynthetic-secret/v1/objects', ''],
+        ['https://%5csynthetic-secret/v1/objects', ''],
+        ['https://ams.example/v1/objects?sig=a\\b', 'https://ams.example/v1/objects'],
+        ['https://ams.example/v1/objects#fragment=a\\b', 'https://ams.example/v1/objects'],
+        ['https://ams.example/v1/objects/encoded%5Cid/views/original', 'https://ams.example/v1/objects/{id}/views/original'],
         ['https://ams.example/v1/objects/{id}/views/imgpsh_fullsize_anim/status', 'https://ams.example/v1/objects/{id}/views/imgpsh_fullsize_anim/status']
     ])('sanitizes %p', (input, expected) => {
         expect(sanitizeRequestPath(input)).toBe(expected);

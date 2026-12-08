@@ -34,7 +34,11 @@ describe('IframeCommunicator', () => {
     it.each([
         ['framed', 'native'], ['framedless', 'native'],
         ['framed', 'unknown-path'], ['framedless', 'unknown-path'],
-        ['framed', 'backslash'], ['framedless', 'backslash']
+        ['framed', 'backslash'], ['framedless', 'backslash'],
+        ['framed', 'encoded-embedded-upper'], ['framedless', 'encoded-embedded-upper'],
+        ['framed', 'encoded-embedded-lower'], ['framedless', 'encoded-embedded-lower'],
+        ['framed', 'encoded-leading-upper'], ['framedless', 'encoded-leading-upper'],
+        ['framed', 'encoded-leading-lower'], ['framedless', 'encoded-leading-lower']
     ] as const)('%s %s failure redacts response details and telemetry', async (mode, failureKind) => {
         const telemetry = jest.fn();
         const logger = new AMSLogger({ logClientSdkTelemetryEvent: telemetry });
@@ -59,10 +63,15 @@ describe('IframeCommunicator', () => {
         const viewLocations = {
             native: 'https://ams.example.test:1/v1/objects/synthetic-object-id/views/original?sig=synthetic-secret',
             'unknown-path': 'https://ams.example.test/view/synthetic-object-id?sig=synthetic-secret',
-            backslash: 'https://ams.example.test\\synthetic-secret/v1/objects?sig=synthetic-secret'
+            backslash: 'https://ams.example.test\\synthetic-secret/v1/objects?sig=synthetic-secret',
+            'encoded-embedded-upper': 'https://ams.example%5Csynthetic-secret/v1/objects',
+            'encoded-embedded-lower': 'https://ams.example%5csynthetic-secret/v1/objects',
+            'encoded-leading-upper': 'https://%5Csynthetic-secret/v1/objects',
+            'encoded-leading-lower': 'https://%5csynthetic-secret/v1/objects'
         };
         const viewLocation = viewLocations[failureKind];
-        global.fetch = failureKind === 'native'
+        const nativeFailure = failureKind === 'native' || failureKind.startsWith('encoded-');
+        global.fetch = nativeFailure
             ? jest.fn().mockRejectedValue(new TypeError(`Failed to fetch ${viewLocation}`))
             : jest.fn().mockResolvedValue({ ok: false, status: 401, statusText: 'Unauthorized' });
         let failure: unknown;
@@ -79,7 +88,7 @@ describe('IframeCommunicator', () => {
         }
         expect(telemetry).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
             Event: 'AMSGetViewFailed', RequestPath: requestUrl,
-            ExceptionDetails: failureKind === 'native' ? 'AMS operation failed' : 'AMS operation failed: 401'
+            ExceptionDetails: nativeFailure ? 'AMS operation failed' : 'AMS operation failed: 401'
         }));
         const serialized = JSON.stringify({ failure, replies, telemetry: telemetry.mock.calls });
         expect(serialized).not.toContain('synthetic-object-id');
