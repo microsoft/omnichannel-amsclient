@@ -4,7 +4,8 @@
 
 import API from "../src/API";
 import { AMSError } from "../src/AMSError";
-import FramedClient from "../src/FramedClient";
+import FramedClient, { LoadIframeState } from "../src/FramedClient";
+import FramedlessClient from "../src/FramedlessClient";
 import IframeCommunicator from "../src/IframeCommunicator";
 import PostMessageEventName from "../src/PostMessageEventName";
 import PostMessageEventStatus from "../src/PostMessageEventStatus";
@@ -27,6 +28,60 @@ describe('IframeCommunicator', () => {
     beforeEach(() => {
         jest.restoreAllMocks();
         jest.spyOn(console, 'log').mockImplementation(() => {});
+    });
+
+    it.each([
+        ['framed', 200], ['framed', 401], ['framed', 404], ['framed', 500],
+        ['framedless', 200], ['framedless', 401], ['framedless', 404], ['framedless', 500]
+    ] as const)('%s HTTP %s after a passed scan preserves the transport outcome', async (mode, status) => {
+        const client = mode === 'framed' ? new FramedClient() : new FramedlessClient();
+        if (client instanceof FramedClient) {
+            client['loadIframeState'] = LoadIframeState.Loaded;
+            const communicator = new IframeCommunicator(client['clientId']);
+            client['targetWindow'] = window;
+            jest.spyOn(window, 'postMessage').mockImplementation((data: unknown) => {
+                void communicator.handleEvent({ data } as MessageEvent);
+            });
+            jest.spyOn(communicator, 'postMessage').mockImplementation((eventType, eventName, data, eventStatus) => {
+                void client.handleEvent({
+                    origin: window.location.origin,
+                    source: null,
+                    data: { clientId: client['clientId'], eventType, eventName, eventStatus, ...data }
+                } as MessageEvent);
+            });
+        }
+        const blob = new Blob(['fixture image'], { type: 'image/png' });
+        const readBlob = jest.fn().mockResolvedValue(blob);
+        global.fetch = jest.fn()
+            .mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    view_state: 'ready', content_state: 'ready',
+                    view_location: 'https://ams.example.test/v1/objects/object-id/views/original',
+                    scan: { status: 'passed' }
+                })
+            })
+            .mockResolvedValueOnce({ ok: status === 200, status, statusText: 'fixture', blob: readBlob });
+        const view = await client.getViewStatus(fileMetadata, chatToken);
+        if (!view) throw new Error('Expected a view status response');
+        expect(view).toMatchObject({ scan: { status: 'passed' } });
+        const result = client.getView(fileMetadata, view.view_location, chatToken);
+
+        if (status === 200) {
+            await expect(result).resolves.toBe(blob);
+            expect(blob.type).toBe('image/png');
+            expect(readBlob).toHaveBeenCalledTimes(1);
+        } else {
+            await expect(result).rejects.toMatchObject({
+                message: 'getView', status,
+                requestUrl: 'https://ams.example.test/v1/objects/{id}/views/original'
+            });
+            expect(readBlob).not.toHaveBeenCalled();
+        }
+        expect(fetch).toHaveBeenCalledTimes(2);
+        if (client instanceof FramedClient) {
+            expect(client['requestCallbacks']).toEqual({});
+        }
     });
 
     it.each(cases)('%s failure should reply with requestId and HTTP status', async (eventName, apiName, request) => {
