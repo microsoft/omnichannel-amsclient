@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
+- Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
 
 ## [0.2.0] - 2026-08-12
 
