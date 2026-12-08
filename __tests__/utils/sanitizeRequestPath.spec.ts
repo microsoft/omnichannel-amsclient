@@ -20,6 +20,12 @@ describe('sanitizeRequestPath', () => {
         ['https://ams.example/v1/objects?sig=a\\b', 'https://ams.example/v1/objects'],
         ['https://ams.example/v1/objects#fragment=a\\b', 'https://ams.example/v1/objects'],
         ['https://ams.example/v1/objects/encoded%5Cid/views/original', 'https://ams.example/v1/objects/{id}/views/original'],
+        ['https://host\t.example/v1/objects', ''],
+        ['https://host\r.example/v1/objects', ''],
+        ['https://host\n.example/v1/objects', ''],
+        ['https://ams.example/v1/obj\tects', ''],
+        ['https://ams.example/v1/obj\rects', ''],
+        ['https://ams.example/v1/obj\nects', ''],
         ['https://ams.example/v1/objects/{id}/views/imgpsh_fullsize_anim/status', 'https://ams.example/v1/objects/{id}/views/imgpsh_fullsize_anim/status']
     ])('sanitizes %p', (input, expected) => {
         expect(sanitizeRequestPath(input)).toBe(expected);

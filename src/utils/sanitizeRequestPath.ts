@@ -10,6 +10,9 @@ const sanitizeRequestPath = (url?: string): string => {
     if (path.includes('\\')) {
         return '';
     }
+    if (/[\u0000-\u001F\u007F]/.test(path)) { // eslint-disable-line no-control-regex
+        return '';
+    }
 
     let parsed: URL;
     try {
