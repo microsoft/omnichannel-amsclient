@@ -99,7 +99,7 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 ### CDN Release
 
-This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://comms.omnichannelengagementhub.com/ams`. EV2 deploys the versioned CDN bundles.
+This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://comms.omnichannelengagementhub.com/ams`. The CDN bundles are deployed outside this repository through EV2. This repository does not define the EV2 host, version mapping, or `latest` behavior.
 
 ### Verifying a Publish
 

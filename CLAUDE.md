@@ -89,7 +89,7 @@ BASE_URL=https://[blob-url] SDK_VERSION=[version] node ./esbuild.config.js
 # Outputs: dist/SDK.js, dist/SDK.min.js, dist/iframe.js, dist/iframe.min.js, dist/iframe.html
 ```
 
-**CI**: GitHub Actions — PR (build:tsc + test + lint on Node 22), npm Release (npm publish). EV2 deploys the CDN bundles; no GitHub workflow uploads them. Azure Pipelines for Component Governance scan.
+**CI**: GitHub Actions — PR (build:tsc + test + lint on Node 22), npm Release (npm publish). No GitHub workflow uploads CDN bundles; they are deployed outside this repository through EV2. Azure Pipelines for Component Governance scan.
 
 ## Key Patterns
 
