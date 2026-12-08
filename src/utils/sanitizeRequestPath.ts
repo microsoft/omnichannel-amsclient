@@ -1,12 +1,14 @@
 /**
- * Removes object ids, query strings and fragments from an AMS request URL so it is safe to log.
+ * Redacts known AMS paths and omits unrecognized URLs instead of exposing file identifiers.
  */
 const sanitizeRequestPath = (url?: string): string => {
     if (!url) {
         return '';
     }
 
-    return url.split(/[?#]/)[0].replace(/\/objects\/[^/]+/, '/objects/{id}');
+    const path = url.split(/[?#]/)[0];
+    const knownPath = /^https?:\/\/[^/?#@\s]+\/v1\/(?:skypetokenauth|objects(?:\/[^/?#\s]+\/(?:content\/(?:imgpsh|original)|views\/(?:imgpsh_fullsize_anim|original)(?:\/status)?))?)$/;
+    return knownPath.test(path) ? path.replace(/\/objects\/[^/]+/, '/objects/{id}') : '';
 };
 
 export default sanitizeRequestPath;

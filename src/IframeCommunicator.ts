@@ -118,7 +118,7 @@ class IframeCommunicator {
                         AMSClientRuntimeId: data.runtimeId,
                         ChatId: data.chatToken.chatId,
                         RequestPath: error instanceof AMSError ? sanitizeRequestPath(error.requestUrl) : '',
-                        ExceptionDetails: error instanceof Error ? error.message : String(error)
+                        ExceptionDetails: extractErrorDetails(error).message
                     });
                 }
             } else if (event.data.eventName === PostMessageEventName.CreateObject) {
@@ -157,7 +157,7 @@ class IframeCommunicator {
                         RequestPath: error instanceof AMSError ? sanitizeRequestPath(error.requestUrl) : '',
                         MimeType: data.file.type,
                         FileExtension: extractFileExtension(data.file.name),
-                        ExceptionDetails: error instanceof Error ? error.message : String(error)
+                        ExceptionDetails: extractErrorDetails(error).message
                     });
                 }
             } else if (event.data.eventName === PostMessageEventName.UploadDocument) {
@@ -199,7 +199,7 @@ class IframeCommunicator {
                         DocumentId: data.documentId,
                         MimeType: data.file.type,
                         FileExtension: extractFileExtension(data.file.name),
-                        ExceptionDetails: error instanceof Error ? error.message : String(error)
+                        ExceptionDetails: extractErrorDetails(error).message
                     });
                 }
             } else if (event.data.eventName === PostMessageEventName.GetViewStatus) {
@@ -241,7 +241,7 @@ class IframeCommunicator {
                         DocumentId: data.fileMetadata?.id,
                         MimeType: data.fileMetadata?.type,
                         FileExtension: extractFileExtension(data.fileMetadata?.name),
-                        ExceptionDetails: error instanceof Error ? error.message : String(error)
+                        ExceptionDetails: extractErrorDetails(error).message
                     });
                 }
             } else if (event.data.eventName === PostMessageEventName.GetView) {
@@ -283,7 +283,7 @@ class IframeCommunicator {
                         DocumentId: data.fileMetadata?.id,
                         MimeType: data.fileMetadata?.type,
                         FileExtension: extractFileExtension(data.fileMetadata?.name),
-                        ExceptionDetails: error instanceof Error ? error.message : String(error)
+                        ExceptionDetails: extractErrorDetails(error).message
                     });
                 }
             }

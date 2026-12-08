@@ -8,7 +8,11 @@ describe('sanitizeRequestPath', () => {
         ['https://ams.example/v1/objects', 'https://ams.example/v1/objects'],
         ['https://ams.example/v1/objects/0-abc-123/content/imgpsh', 'https://ams.example/v1/objects/{id}/content/imgpsh'],
         ['https://ams.example/v1/objects/0-abc-123/views/original/status', 'https://ams.example/v1/objects/{id}/views/original/status'],
-        ['https://ams.example/v1/objects/0-abc-123/views/original?sig=secret#frag', 'https://ams.example/v1/objects/{id}/views/original']
+        ['https://ams.example/v1/objects/0-abc-123/views/original?sig=secret#frag', 'https://ams.example/v1/objects/{id}/views/original'],
+        ['https://ams.example/view/synthetic-object-id?sig=synthetic-secret', ''],
+        ['https://ams.example/v1/objects/0-abc-123/views/synthetic-object-id', ''],
+        ['https://user:secret@ams.example/v1/objects', ''],
+        ['https://ams.example/v1/objects/{id}/views/imgpsh_fullsize_anim/status', 'https://ams.example/v1/objects/{id}/views/imgpsh_fullsize_anim/status']
     ])('sanitizes %p', (input, expected) => {
         expect(sanitizeRequestPath(input)).toBe(expected);
     });

@@ -4,6 +4,7 @@
 
 import API from "../src/API";
 import { AMSError } from "../src/AMSError";
+import AMSLogger from "../src/AMSLogger";
 import FramedClient, { LoadIframeState } from "../src/FramedClient";
 import FramedlessClient from "../src/FramedlessClient";
 import IframeCommunicator from "../src/IframeCommunicator";
@@ -28,6 +29,60 @@ describe('IframeCommunicator', () => {
     beforeEach(() => {
         jest.restoreAllMocks();
         jest.spyOn(console, 'log').mockImplementation(() => {});
+    });
+
+    it.each([
+        ['framed', 'native'], ['framedless', 'native'],
+        ['framed', 'unknown-path'], ['framedless', 'unknown-path']
+    ] as const)('%s %s failure redacts response details and telemetry', async (mode, failureKind) => {
+        const telemetry = jest.fn();
+        const logger = new AMSLogger({ logClientSdkTelemetryEvent: telemetry });
+        const client = mode === 'framed' ? new FramedClient(logger) : new FramedlessClient(logger);
+        const replies: unknown[] = [];
+        if (client instanceof FramedClient) {
+            client['loadIframeState'] = LoadIframeState.Loaded;
+            const communicator = new IframeCommunicator(client['clientId']);
+            communicator.enableTelemetry();
+            client['targetWindow'] = window;
+            jest.spyOn(window, 'postMessage').mockImplementation((data: unknown) => {
+                void communicator.handleEvent({ data } as MessageEvent);
+            });
+            jest.spyOn(communicator, 'postMessage').mockImplementation((eventType, eventName, data, eventStatus) => {
+                replies.push(data);
+                void client.handleEvent({
+                    origin: window.location.origin, source: null,
+                    data: { clientId: client['clientId'], eventType, eventName, eventStatus, ...data }
+                } as MessageEvent);
+            });
+        }
+        const viewLocation = failureKind === 'native'
+            ? 'https://ams.example.test:1/v1/objects/synthetic-object-id/views/original?sig=synthetic-secret'
+            : 'https://ams.example.test/view/synthetic-object-id?sig=synthetic-secret';
+        global.fetch = failureKind === 'native'
+            ? jest.fn().mockRejectedValue(new TypeError(`Failed to fetch ${viewLocation}`))
+            : jest.fn().mockResolvedValue({ ok: false, status: 401, statusText: 'Unauthorized' });
+        let failure: unknown;
+        try {
+            await client.getView(fileMetadata, viewLocation, chatToken);
+        } catch (error) {
+            failure = error;
+        }
+        const requestUrl = failureKind === 'native'
+            ? 'https://ams.example.test:1/v1/objects/{id}/views/original' : '';
+        expect(failure).toMatchObject({ message: 'getView' });
+        if (failureKind === 'unknown-path') {
+            expect(failure).not.toHaveProperty('requestUrl');
+        }
+        expect(telemetry).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            Event: 'AMSGetViewFailed', RequestPath: requestUrl,
+            ExceptionDetails: failureKind === 'native' ? 'AMS operation failed' : 'AMS operation failed: 401'
+        }));
+        const serialized = JSON.stringify({ failure, replies, telemetry: telemetry.mock.calls });
+        expect(serialized).not.toContain('synthetic-object-id');
+        expect(serialized).not.toContain('synthetic-secret');
+        if (client instanceof FramedClient) {
+            expect(client['requestCallbacks']).toEqual({});
+        }
     });
 
     it.each([

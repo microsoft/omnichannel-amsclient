@@ -8,7 +8,7 @@ describe('AMSOperationError', () => {
     it('extractErrorDetails should redact the object id from requestUrl', () => {
         const details = extractErrorDetails(new AMSError('AMSGetViewStatusFailed: 401 Unauthorized', rawUrl, undefined, 401));
 
-        expect(details).toEqual({ message: 'AMSGetViewStatusFailed: 401 Unauthorized', status: 401, requestUrl: safeUrl });
+        expect(details).toEqual({ message: 'AMS operation failed: 401', status: 401, requestUrl: safeUrl });
     });
 
     it('createOperationError should redact the object id from requestUrl', () => {

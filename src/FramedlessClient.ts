@@ -80,7 +80,7 @@ class FramedlessClient {
                 AMSClientRuntimeId: this.runtimeId,
                 ChatId: chatToken ? chatToken.chatId : this.chatToken?.chatId,
                 RequestPath: error instanceof AMSError ? sanitizeRequestPath(error.requestUrl) : '',
-                ExceptionDetails: error instanceof Error ? error.message : String(error)
+                ExceptionDetails: extractErrorDetails(error).message
             });
 
             throw createOperationError('skypeTokenAuth', extractErrorDetails(error));
@@ -114,7 +114,7 @@ class FramedlessClient {
                 RequestPath: error instanceof AMSError ? sanitizeRequestPath(error.requestUrl) : '',
                 MimeType: file.type,
                 FileExtension: extractFileExtension(file.name),
-                ExceptionDetails: error instanceof Error ? error.message : String(error)
+                ExceptionDetails: extractErrorDetails(error).message
             });
 
             throw createOperationError('createObject', extractErrorDetails(error));
@@ -150,7 +150,7 @@ class FramedlessClient {
                 DocumentId: documentId,
                 MimeType: file.type,
                 FileExtension: extractFileExtension(file.name),
-                ExceptionDetails: error instanceof Error ? error.message : String(error)
+                ExceptionDetails: extractErrorDetails(error).message
             });
 
             throw createOperationError('uploadDocument', extractErrorDetails(error));
@@ -186,7 +186,7 @@ class FramedlessClient {
                 DocumentId: fileMetadata?.id,
                 MimeType: fileMetadata?.type,
                 FileExtension: extractFileExtension(fileMetadata?.name || ''),
-                ExceptionDetails: error instanceof Error ? error.message : String(error)
+                ExceptionDetails: extractErrorDetails(error).message
             });
 
             throw createOperationError('getViewStatus', extractErrorDetails(error));
@@ -222,7 +222,7 @@ class FramedlessClient {
                 DocumentId: fileMetadata?.id,
                 MimeType: fileMetadata?.type,
                 FileExtension: extractFileExtension(fileMetadata?.name || ''),
-                ExceptionDetails: error instanceof Error ? error.message : String(error)
+                ExceptionDetails: extractErrorDetails(error).message
             });
 
             throw createOperationError('getView', extractErrorDetails(error));

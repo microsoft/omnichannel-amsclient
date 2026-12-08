@@ -20,13 +20,14 @@ export interface AMSOperationErrorDetails {
 
 export const extractErrorDetails = (error: unknown): AMSOperationErrorDetails => {
     const details: AMSOperationErrorDetails = {
-        message: error instanceof Error ? error.message : String(error)
+        message: 'AMS operation failed'
     };
 
     if (error instanceof AMSError) {
         details.requestUrl = sanitizeRequestPath(error.requestUrl);
         if (typeof error.status === 'number') {
             details.status = error.status;
+            details.message += `: ${error.status}`;
         }
     }
 
@@ -42,7 +43,10 @@ export const createOperationError = (operation: string, details?: AMSOperationEr
 
     if (details?.requestUrl) {
         // Sanitized again because framed details can come from a different iframe build.
-        operationError.requestUrl = sanitizeRequestPath(details.requestUrl);
+        const requestUrl = sanitizeRequestPath(details.requestUrl);
+        if (requestUrl) {
+            operationError.requestUrl = requestUrl;
+        }
     }
 
     return operationError;
