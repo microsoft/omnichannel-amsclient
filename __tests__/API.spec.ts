@@ -3,6 +3,7 @@
  */
 
 import API from "../src/API";
+import { AMSError } from "../src/AMSError";
 
 describe('API', () => {
 
@@ -135,11 +136,10 @@ describe('API', () => {
 
         (global as any).fetch = jest.fn(() => Promise.reject());
 
-        try {
-            await API.skypeTokenAuth(token);
-        } catch (error) {
-            expect(error).not.toBe(undefined);
-        }
+        await expect(API.skypeTokenAuth(token)).rejects.toMatchObject({
+            name: 'AMSError',
+            message: 'AMSAuth'
+        });
     });
 
     it('API.createObject() should call fetch', async () => {
