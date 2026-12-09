@@ -102,6 +102,10 @@ class FramedClient {
             try {
                 await this.loadIframe();
             } catch (error) {
+                if (this.loadIframeState === LoadIframeState.Failed && this.messageListenerRegistered) {
+                    window.removeEventListener('message', this.messageListener, true);
+                    this.messageListenerRegistered = false;
+                }
                 this.scenarioMarker?.failScenario(FramedClientEventName.Setup, {
                     AMSClientRuntimeId: this.runtimeId,
                     ExceptionDetails: error instanceof Error ? error.message : String(error)
@@ -370,7 +374,7 @@ class FramedClient {
             let version: string;
             try {
                 version = sdkVersion || require('../package.json').version; // eslint-disable-line @typescript-eslint/no-var-requires
-                if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
+                if (typeof version !== 'string' || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version)) {
                     throw new Error('AMS client version is missing or invalid');
                 }
             } catch (error) {
