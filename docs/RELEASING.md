@@ -71,6 +71,8 @@ PR_NUMBER=81
 
 6. **Get explicit approval for the stable release.**
 
+   If the release changes the iframe side, make sure that EV2 deployed the matching CDN `latest` bundle first. See [CDN Release](#cdn-release).
+
 7. **Create an annotated tag on that merge commit.**
 
    ```bash
@@ -101,6 +103,10 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://comms.omnichannelengagementhub.com/ams`. The CDN bundles are deployed outside this repository through EV2. This repository does not define the EV2 host, version mapping, or `latest` behavior.
 
+The npm package still depends on the CDN `latest` path. The npm build runs `tsc` only, so `sdkVersion` in `src/config.ts` stays empty. As a result, `FramedClient` loads `<baseUrl>/latest/iframe.html`. This includes the `createAMSClient` fallback host.
+
+If a stable release changes `IframeCommunicator`, `public/iframe.html`, or the postMessage contract, make sure that EV2 deployed the matching bundle to `<host>/latest/` before you push the `v*` tag.
+
 ### Verifying a Publish
 
 ```bash
@@ -118,6 +124,9 @@ npm view @microsoft/omnichannel-amsclient@0.2.0-main.42.gabc1234 version
 
 # Check the GitHub Release and its asset
 gh release view "v$VERSION" --repo microsoft/omnichannel-amsclient
+
+# Check that the CDN serves the latest iframe (EV2 deploys it)
+curl -I "https://comms.omnichannelengagementhub.com/ams/latest/iframe.html"
 ```
 
 ### Tag Format
