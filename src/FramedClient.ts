@@ -38,7 +38,6 @@ class FramedClient {
     private baseUrl: string;
     private clientId: string;
     private iframeId: string;
-    private origin: string;
     private targetWindow?: Window; // Reference of window object that sent the message
     private requestCallbacks: Record<string, RequestCallback>;  // eslint-disable-line @typescript-eslint/no-explicit-any
     private debug: boolean;
@@ -56,7 +55,6 @@ class FramedClient {
         this.runtimeId = uuidv4();
         this.baseUrl = baseUrl;
         this.clientId = uuidv4();
-        this.origin = window.location.origin;
         this.requestCallbacks = {};
         this.debug = false;
         this.loadIframeState = LoadIframeState.NotLoaded;
@@ -102,9 +100,12 @@ class FramedClient {
             try {
                 await this.loadIframe();
             } catch (error) {
-                if (this.loadIframeState === LoadIframeState.Failed && this.messageListenerRegistered) {
-                    window.removeEventListener('message', this.messageListener, true);
-                    this.messageListenerRegistered = false;
+                if (this.loadIframeState === LoadIframeState.Failed) {
+                    this.targetWindow = undefined;
+                    if (this.messageListenerRegistered) {
+                        window.removeEventListener('message', this.messageListener, true);
+                        this.messageListenerRegistered = false;
+                    }
                 }
                 this.scenarioMarker?.failScenario(FramedClientEventName.Setup, {
                     AMSClientRuntimeId: this.runtimeId,
@@ -277,21 +278,13 @@ class FramedClient {
 
     public async handleEvent(event: MessageEvent): Promise<void> {  // eslint-disable-line @typescript-eslint/no-explicit-any
         const iframeOrigin = new URL(this.baseUrl || window.location.href, window.location.href).origin;
-        if (event.origin !== this.origin && event.origin !== iframeOrigin) {
-            return;
-        }
-
-        if (event.data.clientId !== this.clientId) {
+        if (!this.targetWindow || event.source !== this.targetWindow ||
+            event.origin !== iframeOrigin || event.data?.clientId !== this.clientId) {
             return;
         }
 
         /* istanbul ignore next */
         this.debug && console.log(event);
-
-        // Finds target window to post message back
-        if (event.source) {
-             this.targetWindow = event.source as Window;
-        }
 
         if (event.data.eventType === PostMessageEventType.Response) {
             /* istanbul ignore next */
@@ -416,6 +409,7 @@ class FramedClient {
                 iframeElement.removeEventListener('error', onError);
                 this.cancelIframeLoading = undefined;
                 this.loadIframeState = LoadIframeState.Failed;
+                this.targetWindow = undefined;
                 this.scenarioMarker?.failScenario(FramedClientEventName.LoadIframe, {
                     AMSClientRuntimeId: this.runtimeId,
                     ExceptionDetails: JSON.stringify({ Reason: 'LoadIframeFailed', Message: message })
