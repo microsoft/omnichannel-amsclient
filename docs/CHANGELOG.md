@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - Prerelease `v*-*` tags no longer start the npm or CDN release workflows.
 - The stable release-notes check no longer counts Setext underlines, reference-title lines, HTML entities, or empty-text links as notes.
 
+### Security
+
+- `getView` sends the AMS token only to the AMS endpoint origin or to HTTPS AMS hosts (`*.asm.skype.com`, `*.asyncgw.teams.microsoft.com`). It rejects other view locations with an `AMSError` and does not send the request (CWE-918).
+
 ## [0.2.0] - 2026-08-12
 
 ### Changed
