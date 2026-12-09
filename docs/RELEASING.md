@@ -93,14 +93,16 @@ The npm workflow publishes the package with `--tag staging`. It does not change 
 
    1. Run the EV2 CDN pipelines for `$VERSION`.
    2. Make sure that `<host>/$VERSION/iframe.html` returns 200 on every CDN host.
-   3. Make sure that `<host>/latest/iframe.html` and the assets that it loads serve `$VERSION` on every CDN host.
+   3. Legacy CDN only (until #85 merges): make sure that `<host>/latest/iframe.html` and the assets that it loads serve `$VERSION` on every CDN host.
+
+      > **Note:** #85 removes the `latest` upload, and its new base URL serves only versioned folders. When #85 merges, it must remove this step.
    4. Get explicit approval. Then an npm owner moves `latest`:
 
    ```bash
    npm dist-tag add "@microsoft/omnichannel-amsclient@$VERSION" latest
    ```
 
-   If a CDN host does not return 200, or its `/latest/` path does not serve `$VERSION`, do not move `latest`. Consumers on `latest` keep the previous stable version.
+   If a CDN host does not return 200, or (legacy CDN only) its `/latest/` path does not serve `$VERSION`, do not move `latest`. Consumers on `latest` keep the previous stable version.
 
 ### GitHub Release Notes
 
