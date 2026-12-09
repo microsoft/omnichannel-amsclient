@@ -53,6 +53,38 @@ describe('FramedClient', () => {
         jest.useRealTimers();
     });
 
+    it.each(['origin', 'source', 'clientId'])('ignores a handshake with the wrong %s until setup times out', async (wrongField) => {
+        jest.useFakeTimers();
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const loading = client.setup();
+        const settled = jest.fn();
+        void loading.then(settled, settled);
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        const result = expect(loading).rejects.toThrow('did not complete the handshake within 10000ms');
+
+        try {
+            window.dispatchEvent(new MessageEvent('message', {
+                origin: wrongField === 'origin' ? 'https://other.example.com' : new URL(baseUrl).origin,
+                source: wrongField === 'source' ? window : iframe.contentWindow,
+                data: {
+                    clientId: wrongField === 'clientId' ? 'another-client' : (client as any).clientId,
+                    eventType: PostMessageEventType.Response,
+                    eventName: PostMessageEventName.IframeLoaded,
+                    eventStatus: PostMessageEventStatus.Success
+                }
+            }));
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(settled).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(10000);
+            await result;
+        } finally {
+            client.dispose();
+            jest.useRealTimers();
+        }
+    });
+
     it('loads the installed version on the default CDN when no base URL is supplied', async () => {
         const loading = createAMSClient({ framedMode: true, multiClient: true });
         const iframe = document.querySelector('iframe') as HTMLIFrameElement;
