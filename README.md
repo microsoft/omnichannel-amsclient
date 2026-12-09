@@ -134,6 +134,20 @@ Downloads the file content. Returns a `Blob`.
 
 - `viewLocation` — URL from `getViewStatus()` response
 
+`getViewStatus` and `getView` reject non-success HTTP responses. A failed download does not return the error body as a `Blob`.
+Operation errors preserve their existing message and expose the HTTP `status` when available.
+Their `requestUrl` excludes object IDs and query strings. Unrecognized request URLs are omitted.
+The updated iframe and frameless client use a fixed failure message with the available HTTP status, not the raw exception message.
+Missing view locations and expired content expose `reason` codes `AMSViewLocationMissing` and `AMSContentExpired` in operation errors and failure telemetry.
+Only AMS response validation sets these codes. Native failures remain generic, even when their messages match a known AMS failure.
+
+In framed mode, these changes require both the updated parent and the updated CDN iframe.
+New parents send `replyOnFailure: true`. Updated iframes return correlated view failures only for these parents.
+Older parents retain uncorrelated view failures to prevent false success with undefined file data.
+An older iframe can still return an HTTP error body as a successful `Blob` or leave a failed view request pending.
+An older iframe can also send raw failure telemetry. The updated parent still forwards that telemetry without sanitizing it.
+Framed `skypeTokenAuth` still resolves on failure. Frameless authentication rejects with the available HTTP status.
+
 ### `fetchBlob(contentUrl)`
 
 Direct blob download helper. Fetches any URL and returns the response as a `Blob`.
@@ -227,6 +241,10 @@ npm run lint               # ESLint
 ## Releasing
 
 See [docs/RELEASING.md](docs/RELEASING.md) for development builds, official npm and GitHub releases, CDN publishing, and hotfixes.
+
+The npm framed client loads `<baseUrl>/latest/iframe.html`. Updating the npm package alone does not update that iframe.
+Framed HTTP failure handling requires successful CDN publication as well as the npm release.
+Local transport tests do not establish deployed CDN behavior, live HTTP 401 handling, or browser CORS behavior.
 
 ## Contributing
 
