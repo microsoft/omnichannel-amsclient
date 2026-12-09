@@ -20,7 +20,7 @@ Every push to `main` automatically publishes a dev version to npm:
 - **Install**: Use `npm install @microsoft/omnichannel-amsclient@next` for the current beta. Pin an exact version for reproducible builds.
 - **Triggered by**: Any merge/push to the `main` branch
 
-Main publishes do not change `latest`. A stable version tag publishes `latest`.
+Main publishes do not change `latest`. A stable version tag publishes to the `staging` dist-tag. An npm owner moves `latest` after the CDN check (see step 9 in the release steps).
 
 Earlier main builds used `latest`, so `latest` can still point to a `-main` prerelease. This workflow does not repair that. A maintainer must move `latest` back to the last stable version once, as a separately approved step:
 
@@ -85,7 +85,21 @@ PR_NUMBER=81
 
 Do not use **Run workflow** for an official release. The pushed tag starts the npm and CDN workflows.
 
-The npm workflow publishes the package with `--tag latest`. It then creates GitHub Release `v$VERSION` with notes and the published npm tarball.
+The npm workflow publishes the package with `--tag staging`. It does not change `latest`. It then creates GitHub Release `v$VERSION` with notes and the published npm tarball.
+
+9. **Deploy the CDN bundles, then move `latest`.**
+
+   Consumers that install `latest` load the iframe from the CDN. Do not move `latest` until the CDN serves `$VERSION` on every host.
+
+   1. Run the EV2 CDN pipelines for `$VERSION`.
+   2. Make sure that `<host>/$VERSION/iframe.html` returns 200 on every CDN host.
+   3. Get explicit approval. Then an npm owner moves `latest`:
+
+   ```bash
+   npm dist-tag add "@microsoft/omnichannel-amsclient@$VERSION" latest
+   ```
+
+   If a CDN host does not return 200, do not move `latest`. Consumers on `latest` keep the previous stable version.
 
 ### GitHub Release Notes
 
@@ -131,7 +145,7 @@ curl -I "https://comms.omnichannelengagementhub.com/ams/$VERSION/iframe.html"
 
 | Tag pattern | What publishes | npm dist-tag |
 |-------------|---------------|--------------|
-| `v*` (e.g. `v0.2.1`) | Release version from `package.json` | `latest` |
+| `v*` (e.g. `v0.2.1`) | Release version from `package.json` | `staging` (an npm owner moves `latest` after the CDN check) |
 | Push to `main` | Beta version `X.Y.Z-main.<run>.g<sha>` | `next` |
 | Push to `hotfix/*` | Hotfix version from `package.json` | `hotfix` |
 

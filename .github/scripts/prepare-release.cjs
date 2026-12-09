@@ -38,7 +38,7 @@ function prepareRelease(version, ref, sha, runNumber) {
 
 	return {
 		version,
-		tag: isMain ? "next" : isHotfix ? "hotfix" : "latest"
+		tag: isMain ? "next" : isHotfix ? "hotfix" : "staging"
 	};
 }
 

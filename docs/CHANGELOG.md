@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.
 - Prerelease `v*-*` tags no longer start the npm or CDN release workflows.
 - The stable release-notes check no longer counts Setext underlines, reference-title lines, HTML entities, or empty-text links as notes.
+- Stable `v*` tags publish to npm dist-tag `staging`, not `latest`. An npm owner moves `latest` after the CDN serves the version on every host.
 
 ## [0.2.0] - 2026-08-12
 

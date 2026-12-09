@@ -39,8 +39,12 @@ test("consecutive main prereleases sort in run order, not commit hash order", ()
 	assert.ok(comparePrerelease("1.2.3-main.gfffffff", "1.2.3-main.g0000000") > 0, "hash-only versions sort by hash text");
 });
 
-test("stable tags use latest and hotfix branches keep hotfix", () => {
-	assert.deepEqual(prepareRelease("1.2.3", "refs/tags/v1.2.3", ""), { version: "1.2.3", tag: "latest" });
+test("stable tags stage on staging, never latest, and hotfix branches keep hotfix", () => {
+	assert.deepEqual(prepareRelease("1.2.3", "refs/tags/v1.2.3", ""), { version: "1.2.3", tag: "staging" });
+	for (const ref of ["refs/heads/main", "refs/heads/hotfix/test", "refs/tags/v1.2.3"]) {
+		const release = prepareRelease(ref === "refs/heads/hotfix/test" ? "1.2.3-hotfix.test.1" : "1.2.3", ref, "abcdef0123", "42");
+		assert.notEqual(release.tag, "latest", `${ref} must not publish latest; an npm owner moves latest after CDN verification`);
+	}
 	assert.deepEqual(prepareRelease("1.2.3-hotfix.test.1", "refs/heads/hotfix/test", ""),
 		{ version: "1.2.3-hotfix.test.1", tag: "hotfix" });
 });
@@ -83,7 +87,7 @@ test("CLI writes release metadata from the checkout and writes nothing for unsup
 		assert.equal(run("refs/heads/main"), `version=1.2.3-main.42.g${sha.slice(0, 7)}\ntag=next\nnode-version=20.11.1\n`);
 		assert.throws(() => run("refs/heads/main", ""), "main needs a run number");
 		assert.equal(run("refs/heads/hotfix/test"), "version=1.2.3\ntag=hotfix\nnode-version=20.11.1\n");
-		assert.equal(run("refs/tags/v1.2.3"), "version=1.2.3\ntag=latest\nnode-version=20.11.1\n");
+		assert.equal(run("refs/tags/v1.2.3"), "version=1.2.3\ntag=staging\nnode-version=20.11.1\n");
 		assert.throws(() => run("refs/heads/feature/test"));
 		assert.equal(readFileSync(output, "utf8"), "");
 	} finally {
