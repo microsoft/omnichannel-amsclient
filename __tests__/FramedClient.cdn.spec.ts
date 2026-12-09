@@ -28,6 +28,19 @@ it("loads a prerelease build from the latest CDN path", async () => {
     await loading;
 });
 
+it("keeps the exact prerelease version on a custom host", async () => {
+    Reflect.set(config, "sdkVersion", "1.0.0-main.12.gabc123");
+    const client = new FramedClient(undefined, {
+        baseUrl: "https://cdn.contoso.example/amsclient",
+        multiClient: true
+    });
+    const loading = (client as any).loadIframe().catch(() => undefined);
+    const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+    expect(iframe.src).toContain("/amsclient/1.0.0-main.12.gabc123/iframe.html?");
+    client.dispose();
+    await loading;
+});
+
 it("uses the configured CDN build version for a regional iframe", async () => {
     const client = new FramedClient(undefined, {
         baseUrl: "https://oc-cdn-public.azureedge.net/livechatwidget/amsclient",

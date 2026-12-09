@@ -31,6 +31,7 @@ interface RequestCallback {
 }
 
 const iframePrefix = 'Microsoft_Omnichannel_AMSClient_Iframe_Window';
+const defaultCdnHosts = ['oc-cdn-ocprod.azureedge.net', 'oc-cdn-public.azureedge.net'];
 
 class FramedClient {
     private runtimeId: string;
@@ -340,6 +341,14 @@ class FramedClient {
         this.loadIframeState = LoadIframeState.NotLoaded;
     }
 
+    private isDefaultCdnHost(): boolean {
+        try {
+            return defaultCdnHosts.includes(new URL(this.baseUrl).hostname);
+        } catch {
+            return false;
+        }
+    }
+
     private async loadIframe(): Promise<void> {
         const IFRAME_LOAD_TIMEOUT_MS = 10000;
 
@@ -374,8 +383,9 @@ class FramedClient {
                 return;
             }
 
-            // Prereleases are not hosted on the CDN, so they load the latest stable iframe.
-            const pathVersion = version.includes('-') ? 'latest' : version;
+            // The default Microsoft CDN does not host prereleases, so they load the latest stable iframe.
+            // A custom host keeps the exact version.
+            const pathVersion = version.includes('-') && this.isDefaultCdnHost() ? 'latest' : version;
             const iframeUrl = `${this.baseUrl}/${pathVersion}/iframe.html`;
             if (document.getElementById(this.iframeId)) {
                 const message = `Cannot load AMS iframe ${iframeUrl}: iframe ID is already in use`;

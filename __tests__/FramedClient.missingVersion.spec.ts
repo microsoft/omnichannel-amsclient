@@ -62,7 +62,7 @@ it.each(["0.2.0", "1.2.3-0", "1.2.3-alpha.1", "1.2.3+build.01"])(
         const loading = client.setup();
         const iframe = document.querySelector("iframe") as HTMLIFrameElement;
         const url = new URL(iframe.src);
-        expect(url.pathname).toBe(`/ams/${version.includes("-") ? "latest" : version}/iframe.html`);
+        expect(url.pathname).toBe(`/ams/${version}/iframe.html`);
         window.dispatchEvent(new MessageEvent("message", {
             origin: url.origin,
             source: iframe.contentWindow,
