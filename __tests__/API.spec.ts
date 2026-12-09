@@ -368,7 +368,9 @@ describe('API', () => {
             ['the AMS endpoint origin with an explicit default port', endpoint, 'https://AMS.example.test:443/v1/objects/id/views/original'],
             ['an http AMS endpoint origin', 'http://localhost:8080', 'http://localhost:8080/v1/objects/id/views/original'],
             ['another asyncgw region', 'https://us-prod.asyncgw.teams.microsoft.com', 'https://eu-prod.asyncgw.teams.microsoft.com/v1/objects/id/views/original'],
-            ['another asm.skype.com region', 'https://us-api.asm.skype.com', 'https://eu-api.asm.skype.com/v1/objects/id/views/original']
+            ['another asm.skype.com region', 'https://us-api.asm.skype.com', 'https://eu-api.asm.skype.com/v1/objects/id/views/original'],
+            ['the GCC AMS host', 'https://us-api.asm.skype.com', 'https://api.ams.gcc.teams.microsoft.com/v1/objects/id/views/original'],
+            ['the GCC High AMS host', 'https://us-api.asm.skype.com', 'https://api.ams.gov.teams.microsoft.us/v1/objects/id/views/original']
         ])('sends the skype token to %s', async (_case, amsEndpoint, viewLocation) => {
             await expect(API.getView(fileMetadata, viewLocation, createToken(amsEndpoint))).resolves.toBe('blob');
 
@@ -386,6 +388,9 @@ describe('API', () => {
             ['http on an AMS host family', 'http://eu-prod.asyncgw.teams.microsoft.com/views/original'],
             ['an AMS host used as a subdomain', 'https://eu-prod.asyncgw.teams.microsoft.com.attacker.example/views/original'],
             ['an AMS host suffix without a dot boundary', 'https://attackerasm.skype.com/views/original'],
+            ['http on a sovereign AMS host', 'http://api.ams.gov.teams.microsoft.us/views/original'],
+            ['a subdomain of a sovereign AMS host', 'https://x.api.ams.gcc.teams.microsoft.com/views/original'],
+            ['another host in the sovereign Teams domain', 'https://attacker.gov.teams.microsoft.us/views/original'],
             ['an AMS host in userinfo', 'https://ams.example.test@attacker.example/views/original'],
             ['a backslash authority', 'https://attacker.example\\@ams.example.test/views/original'],
             ['a percent-encoded host', 'https://ams%2Eexample.test/views/original'],

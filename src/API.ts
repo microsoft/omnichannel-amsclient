@@ -63,6 +63,9 @@ const patchChatToken = (chatToken: OmnichannelChatToken) => {
 // region differs from the AMS endpoint in the chat token.
 const trustedAMSHostSuffixes = ['.asm.skype.com', '.asyncgw.teams.microsoft.com'];
 
+// Sovereign AMS hosts (GCC and GCC High) are single hosts, so match them exactly.
+const trustedAMSHosts = ['api.ams.gcc.teams.microsoft.com', 'api.ams.gov.teams.microsoft.us'];
+
 // Strict parser that does not depend on URL, which React Native does not fully implement.
 // It rejects userinfo, backslashes, percent-encoding, whitespace and other characters that
 // a URL parser could read as a different host, so anything unusual fails closed.
@@ -90,7 +93,10 @@ const isTrustedViewLocation = (viewLocation: string, chatToken: OmnichannelChatT
         return true;
     }
 
-    return view.protocol === 'https' && trustedAMSHostSuffixes.some((suffix) => view.hostname.endsWith(suffix));
+    return view.protocol === 'https' && (
+        trustedAMSHosts.includes(view.hostname) ||
+        trustedAMSHostSuffixes.some((suffix) => view.hostname.endsWith(suffix))
+    );
 }
 
 const createDefaultHeaders = (token: string): AMSHeaders => {
