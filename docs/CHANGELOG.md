@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Preserve allow-listed `AMSViewLocationMissing` and `AMSContentExpired` reasons in operation errors and failure telemetry without exposing unknown exception messages.
 - Omit raw exception messages, unrecognized request paths, malformed authorities, and backslashes or control characters in URL paths from updated iframe and frameless failure details and telemetry. Strip query and fragment values first. Older iframe telemetry still needs a CDN update.
 - `getViewStatus` and `getView` now check the HTTP status. A failed `getView` no longer returns the error body as the file content.
 - In framed mode, new parents opt in with `replyOnFailure: true`: failed `getViewStatus`/`getView` requests reject, and `skypeTokenAuth` failures settle without rejection. For older parents the iframe preserves view failure replies without a request id, avoiding a false success with undefined file data.

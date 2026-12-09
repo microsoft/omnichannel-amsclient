@@ -24,4 +24,15 @@ describe('AMSOperationError', () => {
 
         expect(JSON.stringify(error)).not.toContain('0-wus-d1-abc');
     });
+
+    it('omits unknown and native reasons without exposing raw messages', () => {
+        const rawMessage = 'https://ams/view/private-id?sig=private-secret';
+        expect(extractErrorDetails(new AMSError(rawMessage, rawUrl))).toEqual({
+            message: 'AMS operation failed', requestUrl: safeUrl
+        });
+        expect(extractErrorDetails(new Error('content_state is expired'))).toEqual({
+            message: 'AMS operation failed'
+        });
+        expect(createOperationError('getViewStatus', JSON.parse('{"reason":"private-secret"}'))).not.toHaveProperty('reason');
+    });
 });

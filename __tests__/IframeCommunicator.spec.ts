@@ -38,7 +38,9 @@ describe('IframeCommunicator', () => {
         ['framed', 'encoded-embedded-upper'], ['framedless', 'encoded-embedded-upper'],
         ['framed', 'encoded-embedded-lower'], ['framedless', 'encoded-embedded-lower'],
         ['framed', 'encoded-leading-upper'], ['framedless', 'encoded-leading-upper'],
-        ['framed', 'encoded-leading-lower'], ['framedless', 'encoded-leading-lower']
+        ['framed', 'encoded-leading-lower'], ['framedless', 'encoded-leading-lower'],
+        ['framed', 'missing-view'], ['framedless', 'missing-view'],
+        ['framed', 'expired'], ['framedless', 'expired']
     ] as const)('%s %s failure redacts response details and telemetry', async (mode, failureKind) => {
         const telemetry = jest.fn();
         const logger = new AMSLogger({ logClientSdkTelemetryEvent: telemetry });
@@ -67,28 +69,47 @@ describe('IframeCommunicator', () => {
             'encoded-embedded-upper': 'https://ams.example%5Csynthetic-secret/v1/objects',
             'encoded-embedded-lower': 'https://ams.example%5csynthetic-secret/v1/objects',
             'encoded-leading-upper': 'https://%5Csynthetic-secret/v1/objects',
-            'encoded-leading-lower': 'https://%5csynthetic-secret/v1/objects'
+            'encoded-leading-lower': 'https://%5csynthetic-secret/v1/objects',
+            'missing-view': 'https://ams.example.test/view/synthetic-object-id',
+            expired: 'https://ams.example.test/view/synthetic-object-id'
         };
         const viewLocation = viewLocations[failureKind];
         const nativeFailure = failureKind === 'native' || failureKind.startsWith('encoded-');
-        global.fetch = nativeFailure
+        const reason = failureKind === 'missing-view' ? 'AMSViewLocationMissing'
+            : failureKind === 'expired' ? 'AMSContentExpired' : undefined;
+        global.fetch = reason
+            ? jest.fn().mockResolvedValue({ ok: true, json: async () => ({
+                view_location: failureKind === 'missing-view' ? '' : viewLocation,
+                content_state: 'expired', view_state: 'ready'
+            }) })
+            : nativeFailure
             ? jest.fn().mockRejectedValue(new TypeError(`Failed to fetch ${viewLocation}`))
             : jest.fn().mockResolvedValue({ ok: false, status: 401, statusText: 'Unauthorized' });
         let failure: unknown;
         try {
-            await client.getView(fileMetadata, viewLocation, chatToken);
+            if (reason) {
+                await client.getViewStatus(fileMetadata, chatToken);
+            } else {
+                await client.getView(fileMetadata, viewLocation, chatToken);
+            }
         } catch (error) {
             failure = error;
         }
-        const requestUrl = failureKind === 'native'
+        const requestUrl = reason ? 'https://us-api.asm.skype.com/v1/objects/{id}/views/original/status'
+            : failureKind === 'native'
             ? 'https://ams.example.test:1/v1/objects/{id}/views/original' : '';
-        expect(failure).toMatchObject({ message: 'getView' });
-        if (failureKind !== 'native') {
+        expect(failure).toMatchObject({ message: reason ? 'getViewStatus' : 'getView' });
+        if (reason) {
+            expect(failure).toHaveProperty('reason', reason);
+        } else {
+            expect(failure).not.toHaveProperty('reason');
+        }
+        if (failureKind !== 'native' && !reason) {
             expect(failure).not.toHaveProperty('requestUrl');
         }
         expect(telemetry).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-            Event: 'AMSGetViewFailed', RequestPath: requestUrl,
-            ExceptionDetails: nativeFailure ? 'AMS operation failed' : 'AMS operation failed: 401'
+            Event: reason ? 'AMSGetViewStatusFailed' : 'AMSGetViewFailed', RequestPath: requestUrl,
+            ExceptionDetails: reason || (nativeFailure ? 'AMS operation failed' : 'AMS operation failed: 401')
         }));
         const serialized = JSON.stringify({ failure, replies, telemetry: telemetry.mock.calls });
         expect(serialized).not.toContain('synthetic-object-id');

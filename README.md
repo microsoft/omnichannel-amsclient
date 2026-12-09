@@ -138,6 +138,7 @@ Downloads the file content. Returns a `Blob`.
 Operation errors preserve their existing message and expose the HTTP `status` when available.
 Their `requestUrl` excludes object IDs and query strings. Unrecognized request URLs are omitted.
 The updated iframe and frameless client use a fixed failure message with the available HTTP status, not the raw exception message.
+Missing view locations and expired content expose `reason` codes `AMSViewLocationMissing` and `AMSContentExpired` in operation errors and failure telemetry.
 
 In framed mode, these changes require both the updated parent and the updated CDN iframe.
 New parents send `replyOnFailure: true`. Updated iframes return correlated view failures only for these parents.
