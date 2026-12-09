@@ -109,6 +109,17 @@ describe('FramedClient', () => {
         }
     });
 
+    it('clears a stale target when the iframe fails to load', async () => {
+        const client = new FramedClient(undefined, { baseUrl: 'https://example.test/ams', multiClient: true });
+        const loading = client.setup();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        (client as any).targetWindow = window;
+        iframe.dispatchEvent(new Event('error'));
+        await expect(loading).rejects.toThrow('failed to load');
+        expect((client as any).targetWindow === undefined).toBe(true);
+        client.dispose();
+    });
+
     it('ignores responses from another window after a successful handshake', async () => {
         const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
         const client = new FramedClient(undefined, { baseUrl, multiClient: true });
