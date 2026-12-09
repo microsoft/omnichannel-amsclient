@@ -224,7 +224,7 @@ const getViewStatus = async (fileMetadata: FileMetadata, chatToken: OmnichannelC
         const { content_state, view_state, view_location } = jsonResponse;
 
         if (!view_location) {
-            throw new AMSError('view_location is empty', url);
+            throw new AMSError('view_location is empty', url, undefined, undefined, 'AMSViewLocationMissing');
         }
 
         if (view_state && view_state !== AMSFileStatus.Ready.toString()) {
@@ -232,7 +232,7 @@ const getViewStatus = async (fileMetadata: FileMetadata, chatToken: OmnichannelC
         }
 
         if (content_state === AMSFileStatus.Expired.toString()) {
-            throw new AMSError('content_state is expired', url);
+            throw new AMSError('content_state is expired', url, undefined, undefined, 'AMSContentExpired');
         }
 
         return jsonResponse;

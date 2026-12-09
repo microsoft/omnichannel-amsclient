@@ -40,7 +40,9 @@ describe('IframeCommunicator', () => {
         ['framed', 'encoded-leading-upper'], ['framedless', 'encoded-leading-upper'],
         ['framed', 'encoded-leading-lower'], ['framedless', 'encoded-leading-lower'],
         ['framed', 'missing-view'], ['framedless', 'missing-view'],
-        ['framed', 'expired'], ['framedless', 'expired']
+        ['framed', 'expired'], ['framedless', 'expired'],
+        ['framed', 'native-missing-view'], ['framedless', 'native-missing-view'],
+        ['framed', 'native-expired'], ['framedless', 'native-expired']
     ] as const)('%s %s failure redacts response details and telemetry', async (mode, failureKind) => {
         const telemetry = jest.fn();
         const logger = new AMSLogger({ logClientSdkTelemetryEvent: telemetry });
@@ -71,10 +73,13 @@ describe('IframeCommunicator', () => {
             'encoded-leading-upper': 'https://%5Csynthetic-secret/v1/objects',
             'encoded-leading-lower': 'https://%5csynthetic-secret/v1/objects',
             'missing-view': 'https://ams.example.test/view/synthetic-object-id',
-            expired: 'https://ams.example.test/view/synthetic-object-id'
+            expired: 'https://ams.example.test/view/synthetic-object-id',
+            'native-missing-view': 'https://ams.example.test/view/synthetic-object-id',
+            'native-expired': 'https://ams.example.test/view/synthetic-object-id'
         };
         const viewLocation = viewLocations[failureKind];
-        const nativeFailure = failureKind === 'native' || failureKind.startsWith('encoded-');
+        const reasonCollision = failureKind.startsWith('native-');
+        const nativeFailure = failureKind === 'native' || reasonCollision || failureKind.startsWith('encoded-');
         const reason = failureKind === 'missing-view' ? 'AMSViewLocationMissing'
             : failureKind === 'expired' ? 'AMSContentExpired' : undefined;
         global.fetch = reason
@@ -83,11 +88,13 @@ describe('IframeCommunicator', () => {
                 content_state: 'expired', view_state: 'ready'
             }) })
             : nativeFailure
-            ? jest.fn().mockRejectedValue(new TypeError(`Failed to fetch ${viewLocation}`))
+            ? jest.fn().mockRejectedValue(new TypeError(reasonCollision
+                ? failureKind === 'native-expired' ? 'content_state is expired' : 'view_location is empty'
+                : `Failed to fetch ${viewLocation}`))
             : jest.fn().mockResolvedValue({ ok: false, status: 401, statusText: 'Unauthorized' });
         let failure: unknown;
         try {
-            if (reason) {
+            if (reason || reasonCollision) {
                 await client.getViewStatus(fileMetadata, chatToken);
             } else {
                 await client.getView(fileMetadata, viewLocation, chatToken);
@@ -95,20 +102,20 @@ describe('IframeCommunicator', () => {
         } catch (error) {
             failure = error;
         }
-        const requestUrl = reason ? 'https://us-api.asm.skype.com/v1/objects/{id}/views/original/status'
+        const requestUrl = reason || reasonCollision ? 'https://us-api.asm.skype.com/v1/objects/{id}/views/original/status'
             : failureKind === 'native'
             ? 'https://ams.example.test:1/v1/objects/{id}/views/original' : '';
-        expect(failure).toMatchObject({ message: reason ? 'getViewStatus' : 'getView' });
+        expect(failure).toMatchObject({ message: reason || reasonCollision ? 'getViewStatus' : 'getView' });
         if (reason) {
             expect(failure).toHaveProperty('reason', reason);
         } else {
             expect(failure).not.toHaveProperty('reason');
         }
-        if (failureKind !== 'native' && !reason) {
+        if (failureKind !== 'native' && !reason && !reasonCollision) {
             expect(failure).not.toHaveProperty('requestUrl');
         }
         expect(telemetry).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
-            Event: reason ? 'AMSGetViewStatusFailed' : 'AMSGetViewFailed', RequestPath: requestUrl,
+            Event: reason || reasonCollision ? 'AMSGetViewStatusFailed' : 'AMSGetViewFailed', RequestPath: requestUrl,
             ExceptionDetails: reason || (nativeFailure ? 'AMS operation failed' : 'AMS operation failed: 401')
         }));
         const serialized = JSON.stringify({ failure, replies, telemetry: telemetry.mock.calls });

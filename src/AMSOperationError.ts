@@ -10,7 +10,7 @@ import sanitizeRequestPath from "./utils/sanitizeRequestPath";
 export interface AMSOperationError extends Error {
     status?: number;
     requestUrl?: string;
-    reason?: 'AMSViewLocationMissing' | 'AMSContentExpired';
+    reason?: AMSError['reason'];
 }
 
 export interface AMSOperationErrorDetails {
@@ -26,10 +26,8 @@ export const extractErrorDetails = (error: unknown): AMSOperationErrorDetails =>
     };
 
     if (error instanceof AMSError) {
-        if (error.message === 'view_location is empty') {
-            details.reason = 'AMSViewLocationMissing';
-        } else if (error.message === 'content_state is expired') {
-            details.reason = 'AMSContentExpired';
+        if (error.reason === 'AMSViewLocationMissing' || error.reason === 'AMSContentExpired') {
+            details.reason = error.reason;
         }
         if (details.reason) {
             details.message = details.reason;
