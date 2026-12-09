@@ -374,7 +374,9 @@ class FramedClient {
                 return;
             }
 
-            const iframeUrl = `${this.baseUrl}/${version}/iframe.html`;
+            // Prereleases are not hosted on the CDN, so they load the latest stable iframe.
+            const pathVersion = version.includes('-') ? 'latest' : version;
+            const iframeUrl = `${this.baseUrl}/${pathVersion}/iframe.html`;
             if (document.getElementById(this.iframeId)) {
                 const message = `Cannot load AMS iframe ${iframeUrl}: iframe ID is already in use`;
                 this.loadIframeState = LoadIframeState.Failed;

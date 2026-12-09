@@ -229,7 +229,7 @@ describe('FramedClient', () => {
         const resolve = jest.fn();
         (client as any).requestCallbacks['request'] = { resolve, reject: jest.fn() };
         const data = { clientId, requestId: 'request', eventType: PostMessageEventType.Response,
-            eventName: PostMessageEventName.GetViewStatus, response: {} };
+            eventName: PostMessageEventName.GetViewStatus, eventStatus: PostMessageEventStatus.Success, response: {} };
         await client.handleEvent(new MessageEvent('message', { origin: `${origin}.evil.example`, source, data }));
         await client.handleEvent(new MessageEvent('message', { origin, source, data: { ...data, clientId: 'another-client' } }));
         expect(resolve).not.toHaveBeenCalled();
@@ -333,9 +333,10 @@ describe('FramedClient', () => {
     });
     describe('handleEvent() responses', () => {
         const respond = async (client: FramedClient, eventName: PostMessageEventName, data: Record<string, unknown>) => {
+            (client as any).targetWindow = window;
             await client.handleEvent({
                 origin: window.location.origin,
-                source: null,
+                source: window,
                 data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response, eventName, requestId: 'requestId', ...data }
             } as any);
         };

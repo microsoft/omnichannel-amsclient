@@ -242,7 +242,7 @@ npm run lint               # ESLint
 
 See [docs/RELEASING.md](docs/RELEASING.md) for development builds, official npm and GitHub releases, CDN publishing, and hotfixes.
 
-The npm framed client loads `<baseUrl>/latest/iframe.html`. Updating the npm package alone does not update that iframe.
+The npm framed client loads `<baseUrl>/<version>/iframe.html` for a stable release and `<baseUrl>/latest/iframe.html` for a prerelease version (a version with `-`). Updating the npm package alone does not update that iframe.
 Framed HTTP failure handling requires successful CDN publication as well as the npm release.
 Local transport tests do not establish deployed CDN behavior, live HTTP 401 handling, or browser CORS behavior.
 

@@ -8,6 +8,25 @@ import FramedClient from "../src/FramedClient";
 import PostMessageEventType from "../src/PostMessageEventType";
 import PostMessageEventName from "../src/PostMessageEventName";
 import PostMessageEventStatus from "../src/PostMessageEventStatus";
+import * as config from "../src/config";
+
+afterEach(() => {
+    Reflect.set(config, "sdkVersion", "9.9.9");
+});
+
+it("loads a prerelease build from the latest CDN path", async () => {
+    Reflect.set(config, "sdkVersion", "1.0.0-main.12.gabc123");
+    const client = new FramedClient(undefined, {
+        baseUrl: "https://oc-cdn-public.azureedge.net/livechatwidget/amsclient",
+        multiClient: true
+    });
+    const loading = (client as any).loadIframe().catch(() => undefined);
+    const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+    expect(iframe.src).toContain("/livechatwidget/amsclient/latest/iframe.html?");
+    expect(iframe.src).not.toContain("1.0.0-main");
+    client.dispose();
+    await loading;
+});
 
 it("uses the configured CDN build version for a regional iframe", async () => {
     const client = new FramedClient(undefined, {
