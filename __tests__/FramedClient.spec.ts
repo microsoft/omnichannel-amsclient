@@ -3,6 +3,7 @@
  */
 
 import FramedClient, { LoadIframeState } from "../src/FramedClient";
+import createAMSClient from "../src/createAMSClient";
 import PostMessageEventName from "../src/PostMessageEventName";
 import PostMessageEventStatus from "../src/PostMessageEventStatus";
 import PostMessageEventType from "../src/PostMessageEventType";
@@ -13,6 +14,228 @@ describe('FramedClient', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+    });
+
+    it.each([
+        ['https://oc-cdn-public.azureedge.net/livechatwidget/amsclient', require('../package.json').version],
+        ['https://oc-cdn-ocprod.azureedge.net/livechatwidget/amsclient', require('../package.json').version],
+        ['https://custom.example.com/ams', require('../package.json').version],
+    ])('loads the iframe from %s with version %s', async (baseUrl, version) => {
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const loading = (client as any).loadIframe();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        expect(iframe.src).toContain(`${baseUrl}/${version}/iframe.html?`);
+        expect(iframe.src).not.toContain('/latest/');
+        window.dispatchEvent(new MessageEvent('message', {
+            origin: new URL(baseUrl).origin,
+            source: iframe.contentWindow,
+            data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        await loading;
+        client.dispose();
+    });
+
+    it('rejects a loaded iframe that does not send its handshake and reports telemetry', async () => {
+        jest.useFakeTimers();
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const logger = { log: jest.fn() };
+        const client = new FramedClient(logger as any, { baseUrl, multiClient: true });
+        const loading = (client as any).loadIframe();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        const result = expect(loading).rejects.toThrow(`${baseUrl}/${require('../package.json').version}/iframe.html did not complete the handshake`);
+        iframe.dispatchEvent(new Event('load'));
+        jest.advanceTimersByTime(10000);
+        await result;
+        expect(logger.log).toHaveBeenCalledWith(expect.anything(), expect.anything(),
+            expect.objectContaining({ ExceptionDetails: expect.stringContaining('did not complete the handshake') }));
+        expect(document.getElementById(iframe.id)).toBeNull();
+        jest.useRealTimers();
+    });
+
+    it.each(['origin', 'source', 'clientId'])('ignores a handshake with the wrong %s until setup times out', async (wrongField) => {
+        jest.useFakeTimers();
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const loading = client.setup();
+        const settled = jest.fn();
+        void loading.then(settled, settled);
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        const result = expect(loading).rejects.toThrow('did not complete the handshake within 10000ms');
+
+        try {
+            window.dispatchEvent(new MessageEvent('message', {
+                origin: wrongField === 'origin' ? 'https://other.example.com' : new URL(baseUrl).origin,
+                source: wrongField === 'source' ? window : iframe.contentWindow,
+                data: {
+                    clientId: wrongField === 'clientId' ? 'another-client' : (client as any).clientId,
+                    eventType: PostMessageEventType.Response,
+                    eventName: PostMessageEventName.IframeLoaded,
+                    eventStatus: PostMessageEventStatus.Success
+                }
+            }));
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(settled).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(10000);
+            await result;
+        } finally {
+            client.dispose();
+            jest.useRealTimers();
+        }
+    });
+
+    it('does not retain an untrusted source when setup times out', async () => {
+        jest.useFakeTimers();
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const loading = client.setup();
+        const result = expect(loading).rejects.toThrow('did not complete the handshake');
+        try {
+            window.dispatchEvent(new MessageEvent('message', {
+                origin: new URL(baseUrl).origin,
+                source: window,
+                data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response,
+                    eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+            }));
+            const targetWasUnset = (client as any).targetWindow === undefined;
+            jest.advanceTimersByTime(10000);
+            await result;
+            expect(targetWasUnset).toBe(true);
+            expect((client as any).targetWindow === undefined).toBe(true);
+        } finally {
+            client.dispose();
+            jest.useRealTimers();
+        }
+    });
+
+    it('clears a stale target when the iframe fails to load', async () => {
+        const client = new FramedClient(undefined, { baseUrl: 'https://example.test/ams', multiClient: true });
+        const loading = client.setup();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        (client as any).targetWindow = window;
+        iframe.dispatchEvent(new Event('error'));
+        await expect(loading).rejects.toThrow('failed to load');
+        expect((client as any).targetWindow === undefined).toBe(true);
+        client.dispose();
+    });
+
+    it('ignores responses from another window after a successful handshake', async () => {
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const loading = client.setup();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        const iframeWindow = iframe.contentWindow;
+        const clientId = (client as any).clientId;
+        window.dispatchEvent(new MessageEvent('message', {
+            origin: new URL(baseUrl).origin, source: iframeWindow,
+            data: { clientId, eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        await loading;
+        const resolve = jest.fn();
+        (client as any).requestCallbacks['request'] = { resolve, reject: jest.fn() };
+        window.dispatchEvent(new MessageEvent('message', {
+            origin: new URL(baseUrl).origin, source: window,
+            data: { clientId, requestId: 'request', eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.GetViewStatus, response: {} }
+        }));
+        expect((client as any).targetWindow === iframeWindow).toBe(true);
+        expect(resolve).not.toHaveBeenCalled();
+        client.dispose();
+    });
+
+    it('loads the installed version on the default CDN when no base URL is supplied', async () => {
+        const loading = createAMSClient({ framedMode: true, multiClient: true });
+        const iframe = document.querySelector('iframe') as HTMLIFrameElement;
+        const url = new URL(iframe.src);
+        expect(url.pathname).toBe(`/livechatwidget/amsclient/${require('../package.json').version}/iframe.html`);
+        expect(url.origin).toBe('https://oc-cdn-ocprod.azureedge.net');
+        window.dispatchEvent(new MessageEvent('message', {
+            origin: url.origin,
+            source: iframe.contentWindow,
+            data: { clientId: url.searchParams.get('clientId'), eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        const client = await loading;
+        expect(client).toBeInstanceOf(FramedClient);
+        if (client instanceof FramedClient) client.dispose();
+    });
+
+    it('rejects an iframe error and can retry the same exact version', async () => {
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const handleEvent = jest.spyOn(client, 'handleEvent');
+        const loading = client.setup();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        iframe.dispatchEvent(new Event('error'));
+        const message = `${baseUrl}/${require('../package.json').version}/iframe.html failed to load`;
+        await expect(loading).rejects.toThrow(message);
+        const retry = client.setup();
+        const retryIframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        expect(retryIframe.src).toContain(`${baseUrl}/${require('../package.json').version}/iframe.html?`);
+        window.dispatchEvent(new MessageEvent('message', {
+            origin: new URL(baseUrl).origin,
+            source: retryIframe.contentWindow,
+            data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        await expect(retry).resolves.toBeUndefined();
+        expect(handleEvent).toHaveBeenCalledTimes(1);
+        client.dispose();
+        window.dispatchEvent(new MessageEvent('message', { data: { clientId: (client as any).clientId } }));
+        expect(handleEvent).toHaveBeenCalledTimes(1);
+        const afterDispose = client.setup();
+        const newIframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        window.dispatchEvent(new MessageEvent('message', {
+            origin: new URL(baseUrl).origin,
+            source: newIframe.contentWindow,
+            data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        await expect(afterDispose).resolves.toBeUndefined();
+        expect(handleEvent).toHaveBeenCalledTimes(2);
+        client.dispose();
+        handleEvent.mockRestore();
+    });
+
+    it('rejects a second default client without removing the first client iframe', async () => {
+        const first = new FramedClient();
+        const second = new FramedClient();
+        const loading = first.setup();
+        const iframe = document.getElementById((first as any).iframeId) as HTMLIFrameElement;
+        const firstResult = expect(loading).rejects.toThrow('was disposed before the handshake');
+        await expect(second.setup()).rejects.toThrow('iframe ID is already in use');
+        second.dispose();
+        expect(document.getElementById(iframe.id)).toBe(iframe);
+        first.dispose();
+        await firstResult;
+    });
+
+    it('accepts responses only from the authenticated iframe origin and client', async () => {
+        const baseUrl = 'https://oc-cdn-public.azureedge.net/livechatwidget/amsclient';
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const loading = client.setup();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        const clientId = (client as any).clientId;
+        const source = iframe.contentWindow;
+        const origin = new URL(baseUrl).origin;
+        window.dispatchEvent(new MessageEvent('message', {
+            origin, source,
+            data: { clientId, eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        await loading;
+        const resolve = jest.fn();
+        (client as any).requestCallbacks['request'] = { resolve, reject: jest.fn() };
+        const data = { clientId, requestId: 'request', eventType: PostMessageEventType.Response,
+            eventName: PostMessageEventName.GetViewStatus, eventStatus: PostMessageEventStatus.Success, response: {} };
+        await client.handleEvent(new MessageEvent('message', { origin: `${origin}.evil.example`, source, data }));
+        await client.handleEvent(new MessageEvent('message', { origin, source, data: { ...data, clientId: 'another-client' } }));
+        expect(resolve).not.toHaveBeenCalled();
+        await client.handleEvent(new MessageEvent('message', { origin, source, data }));
+        expect(resolve).toHaveBeenCalledTimes(1);
+        client.dispose();
     });
 
     it('FramedClient.setup() should call loadIframe()', async () => {
@@ -110,9 +333,10 @@ describe('FramedClient', () => {
     });
     describe('handleEvent() responses', () => {
         const respond = async (client: FramedClient, eventName: PostMessageEventName, data: Record<string, unknown>) => {
+            (client as any).targetWindow = window;
             await client.handleEvent({
                 origin: window.location.origin,
-                source: null,
+                source: window,
                 data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response, eventName, requestId: 'requestId', ...data }
             } as any);
         };

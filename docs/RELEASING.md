@@ -71,7 +71,7 @@ PR_NUMBER=81
 
 6. **Get explicit approval for the stable release.**
 
-   If the release changes the iframe side, make sure that EV2 deployed the matching CDN `latest` bundle first. See [CDN Release](#cdn-release).
+   A stable build loads `<version>/iframe.html` from the CDN. EV2 builds that file from the npm package, so publish to npm first, then deploy it with EV2. Hosts must not upgrade until `<version>/iframe.html` returns HTTP 200 on every CDN host. See [CDN Release](#cdn-release).
 
 7. **Create an annotated tag on that merge commit.**
 
@@ -103,9 +103,7 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://comms.omnichannelengagementhub.com/ams`. The CDN bundles are deployed outside this repository through EV2. This repository does not define the EV2 host, version mapping, or `latest` behavior.
 
-The npm package still depends on the CDN `latest` path. The npm build runs `tsc` only, so `sdkVersion` in `src/config.ts` stays empty. As a result, `FramedClient` loads `<baseUrl>/latest/iframe.html`. This includes the `createAMSClient` fallback host.
-
-If a stable release changes `IframeCommunicator`, `public/iframe.html`, or the postMessage contract, make sure that EV2 deployed the matching bundle to `<host>/latest/` before you push the `v*` tag.
+The npm package loads the iframe from the CDN. `FramedClient` uses the `package.json` version, so a stable build loads `<baseUrl>/<version>/iframe.html`. A prerelease on the default Microsoft CDN hosts loads `<baseUrl>/latest/iframe.html`. EV2 builds the CDN files from the npm package, so publish to npm first. Then run the EV2 stages until `<version>/iframe.html` returns HTTP 200 on every CDN host. Until then, a framed client on the new version fails in `setup()`, so hosts must not upgrade before that check passes.
 
 ### Verifying a Publish
 
@@ -125,8 +123,8 @@ npm view @microsoft/omnichannel-amsclient@0.2.0-main.42.gabc1234 version
 # Check the GitHub Release and its asset
 gh release view "v$VERSION" --repo microsoft/omnichannel-amsclient
 
-# Check that the CDN serves the latest iframe (EV2 deploys it)
-curl -I "https://comms.omnichannelengagementhub.com/ams/latest/iframe.html"
+# Check the versioned CDN bundle
+curl -I "https://oc-cdn-ocprod.azureedge.net/livechatwidget/amsclient/$VERSION/iframe.html"
 ```
 
 ### Tag Format

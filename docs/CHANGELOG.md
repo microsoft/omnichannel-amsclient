@@ -26,13 +26,17 @@ All notable changes to this project will be documented in this file.
 - Omit raw exception messages, unrecognized request paths, malformed authorities, and backslashes or control characters in URL paths from updated iframe and frameless failure details and telemetry. Strip query and fragment values first. Older iframe telemetry still needs a CDN update.
 - `getViewStatus` and `getView` now check the HTTP status. A failed `getView` no longer returns the error body as the file content.
 - In framed mode, new parents opt in with `replyOnFailure: true`: failed `getViewStatus`/`getView` requests reject, and `skypeTokenAuth` failures settle without rejection. For older parents the iframe preserves view failure replies without a request id, avoiding a false success with undefined file data.
-- Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. Stable npm builds load `<baseUrl>/<version>/iframe.html`, so the parent and iframe match after EV2 publishes that version. Prerelease builds on the default CDN load `latest`, so their parent and iframe versions can differ. Until that iframe is updated, create/upload failures lack `status` and view failures can still hang.
+- Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. Stable npm builds load `<baseUrl>/<version>/iframe.html`. Prerelease npm builds (versions with `-`) on the default Microsoft CDN hosts load `<baseUrl>/latest/iframe.html`, so parent and iframe versions can differ. A custom `baseUrl` keeps the exact version. Until the iframe is updated, create/upload failures lack `status` and view failures can still hang.
 - `instanceof AMSError` now works in the ES5 build, so the original status and request URL are no longer lost when an error is rethrown. The `RequestPath` telemetry field is now populated, with object ids and query strings redacted.
 - Encode object IDs in AMS request paths.
 
 ### Changed
 
 - Pin GitHub Actions to full-length commit SHAs.
+- Load the exact AMS version from the regional CDN and fail if the iframe cannot initialize.
+- The default iframe origin changes from `comms.omnichannelengagementhub.com` to `oc-cdn-ocprod.azureedge.net`. Update host CSP `frame-src` rules to allow the new origin.
+- `setup()` now rejects if the iframe handshake does not complete; an iframe load event alone no longer completes setup.
+- A second framed client with `multiClient` disabled now rejects if the default iframe ID is already in use.
 - Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
 - Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
 - Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.
