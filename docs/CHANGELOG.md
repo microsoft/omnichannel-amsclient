@@ -27,6 +27,10 @@ All notable changes to this project will be documented in this file.
 - Removed the `CDN Release` GitHub workflow. GitHub pushes and tags no longer upload to the CDN; EV2 deploys the CDN bundles.
 - The stable release-notes check no longer counts Setext underlines, reference-title lines, HTML entities, or empty-text links as notes.
 
+### Security
+
+- `getView` sends the AMS token only to the AMS endpoint origin or to HTTPS AMS hosts (`*.asm.skype.com`, `*.asyncgw.teams.microsoft.com`, `api.ams.gcc.teams.microsoft.com`, `api.ams.gov.teams.microsoft.us`) on the default port. It rejects other view locations with an `AMSError` and does not send the request (CWE-918).
+
 ## [0.2.0] - 2026-08-12
 
 ### Changed
