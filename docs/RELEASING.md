@@ -99,8 +99,6 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 ### CDN Release
 
-The `CDN Release` workflow runs on `main`, stable `v*` tags, and manual dispatch. It uploads only the versioned bundle. It does not update the Production `latest` bundle.
-
 Before tag creation, make sure that the Production environment and Azure Storage secrets are available.
 
 The npm `next` dist-tag does not affect CDN routing.
