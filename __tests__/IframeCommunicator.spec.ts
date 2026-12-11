@@ -42,7 +42,8 @@ describe('IframeCommunicator', () => {
         ['framed', 'missing-view'], ['framedless', 'missing-view'],
         ['framed', 'expired'], ['framedless', 'expired'],
         ['framed', 'native-missing-view'], ['framedless', 'native-missing-view'],
-        ['framed', 'native-expired'], ['framedless', 'native-expired']
+        ['framed', 'native-expired'], ['framedless', 'native-expired'],
+        ['framed', 'non-string'], ['framedless', 'non-string']
     ] as const)('%s %s failure redacts response details and telemetry', async (mode, failureKind) => {
         const telemetry = jest.fn();
         const logger = new AMSLogger({ logClientSdkTelemetryEvent: telemetry });
@@ -65,21 +66,22 @@ describe('IframeCommunicator', () => {
             });
         }
         const viewLocations = {
-            native: 'https://ams.example.test:1/v1/objects/synthetic-object-id/views/original?sig=synthetic-secret',
-            'unknown-path': 'https://ams.example.test/view/synthetic-object-id?sig=synthetic-secret',
-            backslash: 'https://ams.example.test\\synthetic-secret/v1/objects?sig=synthetic-secret',
-            'encoded-embedded-upper': 'https://ams.example%5Csynthetic-secret/v1/objects',
-            'encoded-embedded-lower': 'https://ams.example%5csynthetic-secret/v1/objects',
-            'encoded-leading-upper': 'https://%5Csynthetic-secret/v1/objects',
-            'encoded-leading-lower': 'https://%5csynthetic-secret/v1/objects',
-            'missing-view': 'https://ams.example.test/view/synthetic-object-id',
-            expired: 'https://ams.example.test/view/synthetic-object-id',
-            'native-missing-view': 'https://ams.example.test/view/synthetic-object-id',
-            'native-expired': 'https://ams.example.test/view/synthetic-object-id'
+            native: 'https://us-api.asm.skype.com/v1/objects/synthetic-object-id/views/original?sig=synthetic-secret',
+            'unknown-path': 'https://us-api.asm.skype.com/view/synthetic-object-id?sig=synthetic-secret',
+            backslash: 'https://us-api.asm.skype.com/v1/objects\\synthetic-secret?sig=synthetic-secret',
+            'encoded-embedded-upper': 'https://us-api.asm.skype.com/v1/objects%5Csynthetic-secret',
+            'encoded-embedded-lower': 'https://us-api.asm.skype.com/v1/objects%5csynthetic-secret',
+            'encoded-leading-upper': 'https://us-api.asm.skype.com/%5Csynthetic-secret/v1/objects',
+            'encoded-leading-lower': 'https://us-api.asm.skype.com/%5csynthetic-secret/v1/objects',
+            'missing-view': 'https://us-api.asm.skype.com/view/synthetic-object-id',
+            expired: 'https://us-api.asm.skype.com/view/synthetic-object-id',
+            'native-missing-view': 'https://us-api.asm.skype.com/view/synthetic-object-id',
+            'native-expired': 'https://us-api.asm.skype.com/view/synthetic-object-id',
+            'non-string': {} as unknown as string
         };
         const viewLocation = viewLocations[failureKind];
         const reasonCollision = failureKind.startsWith('native-');
-        const nativeFailure = failureKind === 'native' || reasonCollision || failureKind.startsWith('encoded-');
+        const nativeFailure = failureKind === 'native' || failureKind === 'non-string' || reasonCollision || failureKind.startsWith('encoded-');
         const reason = failureKind === 'missing-view' ? 'AMSViewLocationMissing'
             : failureKind === 'expired' ? 'AMSContentExpired' : undefined;
         global.fetch = reason
@@ -104,8 +106,15 @@ describe('IframeCommunicator', () => {
         }
         const requestUrl = reason || reasonCollision ? 'https://us-api.asm.skype.com/v1/objects/{id}/views/original/status'
             : failureKind === 'native'
-            ? 'https://ams.example.test:1/v1/objects/{id}/views/original' : '';
+            ? 'https://us-api.asm.skype.com/v1/objects/{id}/views/original' : '';
         expect(failure).toMatchObject({ message: reason || reasonCollision ? 'getViewStatus' : 'getView' });
+        if (!reason && !reasonCollision) {
+            if (failureKind === 'non-string') {
+                expect(global.fetch).not.toHaveBeenCalled();
+            } else {
+                expect(global.fetch).toHaveBeenCalledTimes(1);
+            }
+        }
         if (reason) {
             expect(failure).toHaveProperty('reason', reason);
         } else {
@@ -153,7 +162,7 @@ describe('IframeCommunicator', () => {
                 ok: true,
                 json: async () => ({
                     view_state: 'ready', content_state: 'ready',
-                    view_location: 'https://ams.example.test/v1/objects/object-id/views/original',
+                    view_location: 'https://us-api.asm.skype.com/v1/objects/object-id/views/original',
                     scan: { status: 'passed' }
                 })
             })
@@ -170,7 +179,7 @@ describe('IframeCommunicator', () => {
         } else {
             await expect(result).rejects.toMatchObject({
                 message: 'getView', status,
-                requestUrl: 'https://ams.example.test/v1/objects/{id}/views/original'
+                requestUrl: 'https://us-api.asm.skype.com/v1/objects/{id}/views/original'
             });
             expect(readBlob).not.toHaveBeenCalled();
         }

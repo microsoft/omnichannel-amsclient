@@ -2,7 +2,6 @@
 
 [![npm version](https://badge.fury.io/js/%40microsoft%2Fomnichannel-amsclient.svg)](https://badge.fury.io/js/%40microsoft%2Fomnichannel-amsclient)
 [![npm Release](https://github.com/microsoft/omnichannel-amsclient/actions/workflows/npm-release.yml/badge.svg)](https://github.com/microsoft/omnichannel-amsclient/actions/workflows/npm-release.yml)
-[![CDN Release](https://github.com/microsoft/omnichannel-amsclient/actions/workflows/cdn-release.yml/badge.svg)](https://github.com/microsoft/omnichannel-amsclient/actions/workflows/cdn-release.yml)
 
 TypeScript client for Microsoft Azure Messaging Services (AMS) APIs. Handles file uploads and downloads in Omnichannel conversations. Compatible with Web (browser), Node.js, and React Native.
 
@@ -235,12 +234,11 @@ npm run lint               # ESLint
 - **Pull Request**: Build + test + lint (GitHub Actions, Node 22)
 - **npm Release**: Publish main builds and official releases to npm with provenance
 - **GitHub Release**: Create release notes and attach the published npm tarball for official `v*` tags
-- **CDN Release**: Upload versioned bundles to Azure Blob Storage
 - **Azure Pipelines**: Component Governance scan
 
 ## Releasing
 
-See [docs/RELEASING.md](docs/RELEASING.md) for development builds, official npm and GitHub releases, CDN publishing, and hotfixes.
+See [docs/RELEASING.md](docs/RELEASING.md) for development builds, official npm and GitHub releases, and hotfixes. CDN bundles are deployed through EV2, not from this repository.
 
 The npm framed client loads `<baseUrl>/<version>/iframe.html` for a stable release and `<baseUrl>/latest/iframe.html` for a prerelease version (a version with `-`) on the default Microsoft CDN hosts. A custom `baseUrl` keeps the exact version, prerelease included. Updating the npm package alone does not update that iframe.
 Framed HTTP failure handling requires successful CDN publication as well as the npm release.

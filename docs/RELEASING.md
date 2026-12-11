@@ -71,6 +71,8 @@ PR_NUMBER=81
 
 6. **Get explicit approval for the stable release.**
 
+   A stable build loads `<version>/iframe.html` from the CDN. EV2 builds that file from the npm package, so publish to npm first, then deploy it with EV2. Hosts must not upgrade until `<version>/iframe.html` returns HTTP 200 on every CDN host. See [CDN Release](#cdn-release).
+
 7. **Create an annotated tag on that merge commit.**
 
    ```bash
@@ -83,7 +85,7 @@ PR_NUMBER=81
 
 8. **Wait for the tag workflows.**
 
-Do not use **Run workflow** for an official release. The pushed tag starts the npm and CDN workflows.
+Do not use **Run workflow** for an official release. The pushed tag starts the npm workflow.
 
 The npm workflow publishes the package with `--tag latest`. It then creates GitHub Release `v$VERSION` with notes and the published npm tarball.
 
@@ -99,9 +101,9 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 ### CDN Release
 
-Before tag creation, make sure that the Production environment and Azure Storage secrets are available.
+This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://comms.omnichannelengagementhub.com/ams`. The CDN bundles are deployed outside this repository through EV2. This repository does not define the EV2 host, version mapping, or `latest` behavior.
 
-The npm `next` dist-tag does not affect CDN routing.
+The npm package loads the iframe from the CDN. `FramedClient` uses the `package.json` version, so a stable build loads `<baseUrl>/<version>/iframe.html`. A prerelease on the default Microsoft CDN hosts loads `<baseUrl>/latest/iframe.html`. EV2 builds the CDN files from the npm package, so publish to npm first. Then run the EV2 stages until `<version>/iframe.html` returns HTTP 200 on every CDN host. Until then, a framed client on the new version fails in `setup()`, so hosts must not upgrade before that check passes.
 
 ### Verifying a Publish
 
@@ -163,7 +165,7 @@ For urgent fixes that need to ship against an older release (not `main`), use a 
    npm view @microsoft/omnichannel-amsclient@0.1.12-hotfix.<name>.1
    ```
 
-Do not create a `v*` tag for a hotfix prerelease. Tags that contain `-` (for example `v1.2.3-main.42.gabc1234`) do not start the npm or CDN release workflows, and the npm workflow also rejects prerelease versions, so they cannot move `latest`.
+Do not create a `v*` tag for a hotfix prerelease. Tags that contain `-` (for example `v1.2.3-main.42.gabc1234`) do not start the npm release workflow, and the npm workflow also rejects prerelease versions, so they cannot move `latest`.
 
 #### Hotfix Version Naming Convention
 
