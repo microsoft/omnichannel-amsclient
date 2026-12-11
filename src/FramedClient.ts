@@ -31,7 +31,8 @@ interface RequestCallback {
 }
 
 const iframePrefix = 'Microsoft_Omnichannel_AMSClient_Iframe_Window';
-const defaultCdnHosts = ['oc-cdn-ocprod.azureedge.net', 'oc-cdn-public.azureedge.net'];
+const microsoftCdnHostPattern = /^oc-cdn-[a-z0-9-]+\.azureedge\.net$/;
+const microsoftCdnHosts = ['ocprodocprodnamgs.blob.core.usgovcloudapi.net'];
 
 class FramedClient {
     private runtimeId: string;
@@ -343,7 +344,8 @@ class FramedClient {
 
     private isDefaultCdnHost(): boolean {
         try {
-            return defaultCdnHosts.includes(new URL(this.baseUrl).hostname);
+            const hostname = new URL(this.baseUrl).hostname;
+            return microsoftCdnHostPattern.test(hostname) || microsoftCdnHosts.includes(hostname);
         } catch {
             return false;
         }
