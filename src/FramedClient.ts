@@ -31,7 +31,7 @@ interface RequestCallback {
 }
 
 const iframePrefix = 'Microsoft_Omnichannel_AMSClient_Iframe_Window';
-const microsoftCdnHostPattern = /^oc-cdn-[a-z0-9-]+\.azureedge\.net$/;
+const microsoftCdnHostPattern = /^oc-cdn-[a-z0-9-]+\.azureedge\.(?:net|us)$/;
 const microsoftCdnHosts = ['ocprodocprodnamgs.blob.core.usgovcloudapi.net'];
 
 class FramedClient {
@@ -152,9 +152,7 @@ class FramedClient {
             chatToken: chatToken || this.chatToken
         };
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
         this.debug && console.timeEnd('ams:skypeTokenAuth');
         return new Promise((resolve, reject) => {
             this.postMessage(PostMessageEventType.Request, PostMessageEventName.SkypeTokenAuth, data, resolve, reject);
@@ -172,9 +170,7 @@ class FramedClient {
             supportedImagesMimeTypes
         };
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
         this.debug && console.timeEnd('ams:createObject');
         return new Promise((resolve, reject) => {
             this.postMessage(PostMessageEventType.Request, PostMessageEventName.CreateObject, data, resolve, reject);
@@ -192,9 +188,7 @@ class FramedClient {
             supportedImagesMimeTypes
         };
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
 
         this.debug && console.timeEnd('ams:uploadDocument');
         return new Promise((resolve, reject) => {
@@ -211,9 +205,7 @@ class FramedClient {
             supportedImagesMimeTypes
         }
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
         this.debug && console.timeEnd('ams:getViewStatus');
         return new Promise((resolve, reject) => {
             this.postMessage(PostMessageEventType.Request, PostMessageEventName.GetViewStatus, data, resolve, reject);
@@ -230,9 +222,7 @@ class FramedClient {
             supportedImagesMimeTypes
         }
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
 
         this.debug && console.timeEnd('ams:getView');
         return new Promise((resolve, reject) => {
@@ -264,6 +254,8 @@ class FramedClient {
 
         if (!this.targetWindow) {
             !GlobalConfiguration.silentError && console.error('Target window not found!');
+            delete this.requestCallbacks[requestId];
+            reject(new Error('AMS iframe is not loaded'));
             return;
         }
 
@@ -348,6 +340,16 @@ class FramedClient {
             return microsoftCdnHostPattern.test(hostname) || microsoftCdnHosts.includes(hostname);
         } catch {
             return false;
+        }
+    }
+
+    private async ensureIframeLoaded(): Promise<void> {
+        if (!this.messageListenerRegistered) {
+            this.onMessageEvent(this.messageListener);
+            this.messageListenerRegistered = true;
+        }
+        if (this.loadIframeState !== LoadIframeState.Loaded) {
+            await this.loadIframe();
         }
     }
 

@@ -86,3 +86,87 @@ it("uses the configured CDN build version for a regional iframe", async () => {
     await loading;
     client.dispose();
 });
+
+it("loads a prerelease build from the latest path on the GCC Microsoft host", async () => {
+    Reflect.set(config, "sdkVersion", "1.0.0-main.12.gabc123");
+    const client = new FramedClient(undefined, {
+        baseUrl: "https://oc-cdn-ocprod.azureedge.us/livechatwidget/amsclient",
+        multiClient: true
+    });
+    const loading = (client as any).loadIframe().catch(() => undefined);
+    const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+    expect(iframe.src).toContain("/livechatwidget/amsclient/latest/iframe.html?");
+    client.dispose();
+    await loading;
+});
+
+describe("operations while the iframe is not loaded", () => {
+    const baseUrl = "https://oc-cdn-public.azureedge.net/livechatwidget/amsclient";
+
+    it("waits for a pending handshake and then sends the request", async () => {
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const post = jest.spyOn(client, "postMessage").mockImplementation(
+            (_t, _n, _d, resolve) => resolve?.(undefined));
+        const loading = (client as any).loadIframe();
+        const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+        const op = client.skypeTokenAuth(null);
+        expect(post).not.toHaveBeenCalled();
+        window.dispatchEvent(new MessageEvent("message", {
+            origin: "https://oc-cdn-public.azureedge.net",
+            source: iframe.contentWindow,
+            data: { clientId: (client as any).clientId, eventType: PostMessageEventType.Response,
+                eventName: PostMessageEventName.IframeLoaded, eventStatus: PostMessageEventStatus.Success }
+        }));
+        await loading;
+        await op;
+        expect(post).toHaveBeenCalledTimes(1);
+        client.dispose();
+    });
+
+    it("rejects, and does not hang, after a handshake timeout", async () => {
+        jest.useFakeTimers();
+        try {
+            const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+            const op = client.skypeTokenAuth(null);
+            const result = expect(op).rejects.toThrow("did not complete the handshake");
+            jest.advanceTimersByTime(10000);
+            await result;
+            const retry = client.getViewStatus({} as any);
+            const retryResult = expect(retry).rejects.toThrow("did not complete the handshake");
+            jest.advanceTimersByTime(10000);
+            await retryResult;
+            expect(Object.keys((client as any).requestCallbacks)).toHaveLength(0);
+            client.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("rejects postMessage without a target window and keeps no callback", () => {
+        const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+        const reject = jest.fn();
+        client.postMessage(PostMessageEventType.Request, PostMessageEventName.SkypeTokenAuth, {}, jest.fn(), reject);
+        expect(reject).toHaveBeenCalledWith(expect.objectContaining({ message: "AMS iframe is not loaded" }));
+        expect(Object.keys((client as any).requestCallbacks)).toHaveLength(0);
+    });
+
+    it("restores the response listener when an operation retries after a failed setup", async () => {
+        jest.useFakeTimers();
+        try {
+            const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+            const setup = expect(client.setup()).rejects.toThrow();
+            jest.advanceTimersByTime(10000);
+            await setup;
+            expect((client as any).messageListenerRegistered).toBe(false);
+            const op = client.skypeTokenAuth(null);
+            jest.advanceTimersByTime(0);
+            await Promise.resolve();
+            expect((client as any).messageListenerRegistered).toBe(true);
+            const opResult = expect(op).rejects.toThrow();
+            jest.advanceTimersByTime(10000);
+            await opResult;
+            client.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
+    });});
