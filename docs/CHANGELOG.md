@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ## [1.0.0] - 2026-12-18
 
+### Breaking changes
+
+- `getView` and `getViewStatus` reject on an HTTP failure. Before, a failed `getView` returned the error body as the file content.
+- The default iframe origin changes from `comms.omnichannelengagementhub.com` to `oc-cdn-ocprod.azureedge.net`. Add the new origin to the host CSP `frame-src` rule.
+- Stable npm builds load `<baseUrl>/<version>/iframe.html`, not `latest`. The versioned iframe must exist on the CDN before you upgrade.
+- `setup()` rejects if the iframe handshake does not complete. Handle the rejection.
+- A second framed client with `multiClient` disabled rejects if the default iframe ID is in use.
 ### Added
 
 - Expose the AMS HTTP status code on failed operations. `createObject`, `uploadDocument`, `getViewStatus` and `getView` errors now carry `status` (for example `401`) in both framed and framedless modes, and `skypeTokenAuth` errors carry it in framedless mode, so callers can detect an expired token and retry. In framed mode `skypeTokenAuth` still resolves on failure. Error messages are unchanged.
