@@ -311,7 +311,7 @@ describe('API', () => {
             type: 'type',
             url: 'url'
         };
-        const viewLocation = 'viewLocation';
+        const viewLocation = 'https://us-api.asm.skype.com/v1/objects/id/views/original';
         const token = {
             chatId: '',
             token: ''
@@ -336,7 +336,7 @@ describe('API', () => {
             type: 'type',
             url: 'url'
         };
-        const viewLocation = 'viewLocation';
+        const viewLocation = 'https://us-api.asm.skype.com/v1/objects/id/views/original';
         const token = {
             chatId: '',
             token: ''
@@ -350,6 +350,71 @@ describe('API', () => {
             expect(error).not.toBe(undefined);
         }
     });
+
+    describe('getView view location origin', () => {
+        const fileMetadata = { id: 'id', type: 'text/plain', fileSharingProtocolType: 0 };
+        const endpoint = 'https://ams.example.test';
+        const createToken = (amsEndpoint = endpoint) => ({
+            chatId: 'chatId',
+            token: 'secret',
+            amsEndpoint
+        });
+        let fetchMock: jest.Mock;
+
+        beforeEach(() => {
+            fetchMock = jest.fn().mockResolvedValue({ ok: true, blob: () => Promise.resolve('blob') });
+            global.fetch = fetchMock;
+        });
+
+        it.each([
+            ['the AMS endpoint origin', endpoint, `${endpoint}/v1/objects/id/views/original`],
+            ['the AMS endpoint origin with an explicit default port', endpoint, 'https://AMS.example.test:443/v1/objects/id/views/original'],
+            ['an http AMS endpoint origin', 'http://localhost:8080', 'http://localhost:8080/v1/objects/id/views/original'],
+            ['another asyncgw region', 'https://us-prod.asyncgw.teams.microsoft.com', 'https://eu-prod.asyncgw.teams.microsoft.com/v1/objects/id/views/original'],
+            ['another asm.skype.com region', 'https://us-api.asm.skype.com', 'https://eu-api.asm.skype.com/v1/objects/id/views/original'],
+            ['the GCC AMS host', 'https://us-api.asm.skype.com', 'https://api.ams.gcc.teams.microsoft.com/v1/objects/id/views/original'],
+            ['the GCC High AMS host', 'https://us-api.asm.skype.com', 'https://api.ams.gov.teams.microsoft.us/v1/objects/id/views/original']
+        ])('sends the skype token to %s', async (_case, amsEndpoint, viewLocation) => {
+            await expect(API.getView(fileMetadata, viewLocation, createToken(amsEndpoint))).resolves.toBe('blob');
+
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expect(fetchMock).toHaveBeenCalledWith(viewLocation, expect.objectContaining({
+                method: 'GET',
+                headers: expect.objectContaining({ Authorization: 'skype_token secret' })
+            }));
+        });
+
+        it.each([
+            ['a foreign origin', 'https://attacker.example/views/original'],
+            ['a different port', 'https://ams.example.test:8443/views/original'],
+            ['http on the AMS host', 'http://ams.example.test/views/original'],
+            ['http on an AMS host family', 'http://eu-prod.asyncgw.teams.microsoft.com/views/original'],
+            ['an AMS host used as a subdomain', 'https://eu-prod.asyncgw.teams.microsoft.com.attacker.example/views/original'],
+            ['an AMS host suffix without a dot boundary', 'https://attackerasm.skype.com/views/original'],
+            ['a non-default port on an AMS host family', 'https://eu-prod.asyncgw.teams.microsoft.com:8443/views/original'],
+            ['a non-default port on a sovereign AMS host', 'https://api.ams.gcc.teams.microsoft.com:8443/views/original'],
+            ['http on a sovereign AMS host', 'http://api.ams.gov.teams.microsoft.us/views/original'],
+            ['a subdomain of a sovereign AMS host', 'https://x.api.ams.gcc.teams.microsoft.com/views/original'],
+            ['another host in the sovereign Teams domain', 'https://attacker.gov.teams.microsoft.us/views/original'],
+            ['an AMS host in userinfo', 'https://ams.example.test@attacker.example/views/original'],
+            ['a backslash authority', 'https://attacker.example\\@ams.example.test/views/original'],
+            ['a percent-encoded host', 'https://ams%2Eexample.test/views/original'],
+            ['a trailing-dot host', 'https://ams.example.test./views/original'],
+            ['leading whitespace', ' https://ams.example.test/views/original'],
+            ['a protocol-relative URL', '//ams.example.test/views/original'],
+            ['a relative URL', '/views/original'],
+            ['a non-http scheme', 'javascript:alert(1)'],
+            ['a non-string value', { toString: (): string => 'https://ams.example.test/views/original' }]
+        ] as [string, unknown][])('fails closed without sending the skype token for %s', async (_case, viewLocation) => {
+            await expect(API.getView(fileMetadata, viewLocation as string, createToken())).rejects.toMatchObject({
+                name: 'AMSError',
+                message: 'AMSGetViewFailed: view location is not a trusted AMS origin'
+            });
+
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+    });
+
     describe('HTTP status on failure', () => {
         const token = { chatId: 'chatId', token: 'token' };
         const fileMetadata = { fileSharingProtocolType: 0, id: 'id', name: 'name', size: 0, type: 'type', url: 'url' };
@@ -359,7 +424,7 @@ describe('API', () => {
             ['createObject', () => API.createObject('id', file, token)],
             ['uploadDocument', () => API.uploadDocument('id', file, token)],
             ['getViewStatus', () => API.getViewStatus(fileMetadata, token)],
-            ['getView', () => API.getView(fileMetadata, 'viewLocation', token)]
+            ['getView', () => API.getView(fileMetadata, 'https://us-api.asm.skype.com/v1/objects/id/views/original', token)]
         ];
 
         it.each(operations)('API.%s() should throw AMSError with status 401 and not read the body', async (_name, operation) => {

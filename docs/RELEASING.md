@@ -71,6 +71,8 @@ PR_NUMBER=81
 
 6. **Get explicit approval for the stable release.**
 
+   If the release changes the iframe side, make sure that EV2 deployed the matching CDN `latest` bundle first. See [CDN Release](#cdn-release).
+
 7. **Create an annotated tag on that merge commit.**
 
    ```bash
@@ -83,7 +85,7 @@ PR_NUMBER=81
 
 8. **Wait for the tag workflows.**
 
-Do not use **Run workflow** for an official release. The pushed tag starts the npm and CDN workflows.
+Do not use **Run workflow** for an official release. The pushed tag starts the npm workflow.
 
 The npm workflow publishes the package with `--tag latest`. It then creates GitHub Release `v$VERSION` with notes and the published npm tarball.
 
@@ -99,11 +101,11 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 ### CDN Release
 
-The `CDN Release` workflow starts on pushes to `main` and `v*` tags. Both paths upload a versioned bundle and update the Production `latest` bundle.
+This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://comms.omnichannelengagementhub.com/ams`. The CDN bundles are deployed outside this repository through EV2. This repository does not define the EV2 host, version mapping, or `latest` behavior.
 
-Before tag creation, make sure that the Production environment and Azure Storage secrets are available.
+The npm package still depends on the CDN `latest` path. The npm build runs `tsc` only, so `sdkVersion` in `src/config.ts` stays empty. As a result, `FramedClient` loads `<baseUrl>/latest/iframe.html`. This includes the `createAMSClient` fallback host.
 
-The npm `next` dist-tag does not affect CDN routing. Main pushes still update the CDN `latest` bundle.
+If a stable release changes `IframeCommunicator`, `public/iframe.html`, or the postMessage contract, make sure that EV2 deployed the matching bundle to `<host>/latest/` before you push the `v*` tag.
 
 ### Verifying a Publish
 
@@ -123,8 +125,8 @@ npm view @microsoft/omnichannel-amsclient@0.2.0-main.42.gabc1234 version
 # Check the GitHub Release and its asset
 gh release view "v$VERSION" --repo microsoft/omnichannel-amsclient
 
-# Check the versioned CDN bundle
-curl -I "https://comms.omnichannelengagementhub.com/ams/$VERSION/iframe.html"
+# Check that the CDN serves the latest iframe (EV2 deploys it)
+curl -I "https://comms.omnichannelengagementhub.com/ams/latest/iframe.html"
 ```
 
 ### Tag Format
@@ -165,7 +167,7 @@ For urgent fixes that need to ship against an older release (not `main`), use a 
    npm view @microsoft/omnichannel-amsclient@0.1.12-hotfix.<name>.1
    ```
 
-Do not create a `v*` tag for a hotfix prerelease. Tags that contain `-` (for example `v1.2.3-main.42.gabc1234`) do not start the npm or CDN release workflows, and the npm workflow also rejects prerelease versions, so they cannot move `latest`.
+Do not create a `v*` tag for a hotfix prerelease. Tags that contain `-` (for example `v1.2.3-main.42.gabc1234`) do not start the npm release workflow, and the npm workflow also rejects prerelease versions, so they cannot move `latest`.
 
 #### Hotfix Version Naming Convention
 

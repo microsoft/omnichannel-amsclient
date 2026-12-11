@@ -59,6 +59,46 @@ const patchChatToken = (chatToken: OmnichannelChatToken) => {
     }
 }
 
+// AMS host families. A view location on one of these hosts can receive the skype token even when its
+// region differs from the AMS endpoint in the chat token.
+const trustedAMSHostSuffixes = ['.asm.skype.com', '.asyncgw.teams.microsoft.com'];
+
+// Sovereign AMS hosts (GCC and GCC High) are single hosts, so match them exactly.
+const trustedAMSHosts = ['api.ams.gcc.teams.microsoft.com', 'api.ams.gov.teams.microsoft.us'];
+
+// Strict parser that does not depend on URL, which React Native does not fully implement.
+// It rejects userinfo, backslashes, percent-encoding, whitespace and other characters that
+// a URL parser could read as a different host, so anything unusual fails closed.
+const parseHttpOrigin = (url: string): { protocol: string, hostname: string, origin: string } | undefined => {
+    const match = /^(https?):\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(\d{1,5}))?(?:[/?#]|$)/i.exec(url);
+    if (!match) {
+        return undefined;
+    }
+
+    const protocol = match[1].toLowerCase();
+    const hostname = match[2].toLowerCase();
+    const port = match[3] && match[3] !== (protocol === 'https' ? '443' : '80') ? `:${match[3]}` : '';
+    return { protocol, hostname, origin: `${protocol}://${hostname}${port}` };
+}
+
+const isTrustedViewLocation = (viewLocation: string, chatToken: OmnichannelChatToken): boolean => {
+    const view = typeof viewLocation === 'string' ? parseHttpOrigin(viewLocation) : undefined;
+    if (!view) {
+        return false;
+    }
+
+    const amsEndpoint = chatToken.amsEndpoint || chatToken.regionGTMS?.ams;
+    const endpoint = typeof amsEndpoint === 'string' ? parseHttpOrigin(amsEndpoint) : undefined;
+    if (endpoint && endpoint.origin === view.origin) {
+        return true;
+    }
+
+    return view.origin === `https://${view.hostname}` && (
+        trustedAMSHosts.includes(view.hostname) ||
+        trustedAMSHostSuffixes.some((suffix) => view.hostname.endsWith(suffix))
+    );
+}
+
 const createDefaultHeaders = (token: string): AMSHeaders => {
     return {
         [HeadersName.Authorization]: `skype_token ${token}`,
@@ -251,6 +291,10 @@ const getView = async (fileMetadata: FileMetadata, viewLocation: string, chatTok
     patchChatToken(chatToken);
 
     const url = viewLocation;
+
+    if (!isTrustedViewLocation(url, chatToken)) {
+        throw new AMSError('AMSGetViewFailed: view location is not a trusted AMS origin', typeof url === 'string' ? url : '');
+    }
 
     const headers = createDefaultHeaders(chatToken.token);
 

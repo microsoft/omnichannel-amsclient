@@ -36,8 +36,13 @@ All notable changes to this project will be documented in this file.
 - Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
 - Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
 - Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.
-- Prerelease `v*-*` tags no longer start the npm or CDN release workflows.
+- Prerelease `v*-*` tags no longer start the npm release workflow.
+- Removed the `CDN Release` GitHub workflow. GitHub pushes and tags no longer upload to the CDN; EV2 deploys the CDN bundles.
 - The stable release-notes check no longer counts Setext underlines, reference-title lines, HTML entities, or empty-text links as notes.
+
+### Security
+
+- `getView` sends the AMS token only to the AMS endpoint origin or to HTTPS AMS hosts (`*.asm.skype.com`, `*.asyncgw.teams.microsoft.com`, `api.ams.gcc.teams.microsoft.com`, `api.ams.gov.teams.microsoft.us`) on the default port. It rejects other view locations with an `AMSError` and does not send the request (CWE-918).
 
 ## [0.2.0] - 2026-08-12
 
