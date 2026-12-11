@@ -46,7 +46,7 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
-- `getView` sends the AMS token only to the AMS endpoint origin or to HTTPS AMS hosts (`*.asm.skype.com`, `*.asyncgw.teams.microsoft.com`, `api.ams.gcc.teams.microsoft.com`, `api.ams.gov.teams.microsoft.us`) on the default port. It rejects other view locations with an `AMSError` and does not send the request (CWE-918).
+- `getView` sends the AMS token only to the AMS endpoint origin or to HTTPS AMS hosts (`*.asm.skype.com`, `*.asyncgw.teams.microsoft.com`, `api.ams.gcc.teams.microsoft.com`, `api.ams.gov.teams.microsoft.us`) on the default port. It rejects other view locations with an `AMSError` and does not send the request (CWE-918). The `AMSError` for a rejected view location carries only the origin, not the path or query.
 
 ## [0.2.0] - 2026-08-12
 
