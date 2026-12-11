@@ -17,6 +17,6 @@ module.exports = {
     ],
     "rules": {
         "@typescript-eslint/no-explicit-any": "warn",
-        "@typescript-eslint/no-unused-expressions": "off"
+        "@typescript-eslint/no-unused-expressions": ["error", { allowShortCircuit: true }]
     }
 };
