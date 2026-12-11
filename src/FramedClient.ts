@@ -92,28 +92,14 @@ class FramedClient {
             throw new Error('FramedMode was used in non-Web platform');
         }
 
-        if (!this.messageListenerRegistered) {
-            this.onMessageEvent(this.messageListener);
-            this.messageListenerRegistered = true;
-        }
-
-        if (this.loadIframeState !== LoadIframeState.Loaded) {
-            try {
-                await this.loadIframe();
-            } catch (error) {
-                if (this.loadIframeState === LoadIframeState.Failed) {
-                    this.targetWindow = undefined;
-                    if (this.messageListenerRegistered) {
-                        window.removeEventListener('message', this.messageListener, true);
-                        this.messageListenerRegistered = false;
-                    }
-                }
-                this.scenarioMarker?.failScenario(FramedClientEventName.Setup, {
-                    AMSClientRuntimeId: this.runtimeId,
-                    ExceptionDetails: error instanceof Error ? error.message : String(error)
-                });
-                throw error;
-            }
+        try {
+            await this.ensureIframeLoaded();
+        } catch (error) {
+            this.scenarioMarker?.failScenario(FramedClientEventName.Setup, {
+                AMSClientRuntimeId: this.runtimeId,
+                ExceptionDetails: error instanceof Error ? error.message : String(error)
+            });
+            throw error;
         }
 
         this.scenarioMarker?.completeScenario(FramedClientEventName.Setup, {
@@ -349,7 +335,18 @@ class FramedClient {
             this.messageListenerRegistered = true;
         }
         if (this.loadIframeState !== LoadIframeState.Loaded) {
-            await this.loadIframe();
+            try {
+                await this.loadIframe();
+            } catch (error) {
+                if (this.loadIframeState === LoadIframeState.Failed) {
+                    this.targetWindow = undefined;
+                    if (this.messageListenerRegistered) {
+                        window.removeEventListener('message', this.messageListener, true);
+                        this.messageListenerRegistered = false;
+                    }
+                }
+                throw error;
+            }
         }
     }
 
