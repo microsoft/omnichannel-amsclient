@@ -169,4 +169,23 @@ describe("operations while the iframe is not loaded", () => {
         } finally {
             jest.useRealTimers();
         }
-    });});
+    });
+
+    it("removes the response listener when an operation's handshake times out", async () => {
+        jest.useFakeTimers();
+        const remove = jest.spyOn(window, "removeEventListener");
+        try {
+            const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+            const op = client.skypeTokenAuth(null);
+            const result = expect(op).rejects.toThrow("did not complete the handshake");
+            jest.advanceTimersByTime(10000);
+            await result;
+            expect(remove).toHaveBeenCalledWith("message", (client as any).messageListener, true);
+            expect((client as any).messageListenerRegistered).toBe(false);
+            client.dispose();
+        } finally {
+            remove.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+});
