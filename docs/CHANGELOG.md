@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - Stable npm builds load `<baseUrl>/<version>/iframe.html`, not `latest`. The versioned iframe must exist on the CDN before you upgrade.
 - `setup()` rejects if the iframe handshake does not complete. Handle the rejection.
 - A second framed client with `multiClient` disabled rejects if the default iframe ID is in use.
+
 ### Added
 
 - Expose the AMS HTTP status code on failed operations. `createObject`, `uploadDocument`, `getViewStatus` and `getView` errors now carry `status` (for example `401`) in both framed and framedless modes, and `skypeTokenAuth` errors carry it in framedless mode, so callers can detect an expired token and retry. In framed mode `skypeTokenAuth` still resolves on failure. Error messages are unchanged.
@@ -25,8 +26,9 @@ All notable changes to this project will be documented in this file.
 - Omit raw exception messages, unrecognized request paths, malformed authorities, and backslashes or control characters in URL paths from updated iframe and frameless failure details and telemetry. Strip query and fragment values first. Older iframe telemetry still needs a CDN update.
 - `getViewStatus` and `getView` now check the HTTP status. A failed `getView` no longer returns the error body as the file content.
 - In framed mode, new parents opt in with `replyOnFailure: true`: failed `getViewStatus`/`getView` requests reject, and `skypeTokenAuth` failures settle without rejection. For older parents the iframe preserves view failure replies without a request id, avoiding a false success with undefined file data.
-- Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. npm builds load `<baseUrl>/latest/iframe.html`, so parent and iframe versions can differ. Until the iframe is updated, create/upload failures lack `status` and view failures can still hang.
+- Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. Stable npm builds load `<baseUrl>/<version>/iframe.html`, so the parent and iframe match after EV2 publishes that version. Prerelease builds on the default CDN load `latest`, so their parent and iframe versions can differ. Until that iframe is updated, create/upload failures lack `status` and view failures can still hang.
 - `instanceof AMSError` now works in the ES5 build, so the original status and request URL are no longer lost when an error is rethrown. The `RequestPath` telemetry field is now populated, with object ids and query strings redacted.
+
 ### Changed
 
 - Encode object IDs in AMS request paths.
