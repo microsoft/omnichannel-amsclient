@@ -42,6 +42,20 @@ it("keeps a build-metadata version with a hyphen on the exact CDN path", async (
     await loading;
 });
 
+it.each([
+    "https://oc-cdn-public-eur.azureedge.net/livechatwidget/amsclient",
+    "https://oc-cdn-ocfra-fra.azureedge.net/livechatwidget/amsclient",
+    "https://ocprodocprodnamgs.blob.core.usgovcloudapi.net/livechatwidget/amsclient"
+])("loads a prerelease build from the latest path on the regional Microsoft host %s", async (baseUrl) => {
+    Reflect.set(config, "sdkVersion", "1.0.0-main.12.gabc123");
+    const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+    const loading = (client as any).loadIframe().catch(() => undefined);
+    const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+    expect(iframe.src).toContain("/livechatwidget/amsclient/latest/iframe.html?");
+    client.dispose();
+    await loading;
+});
+
 it("keeps the exact prerelease version on a custom host", async () => {
     Reflect.set(config, "sdkVersion", "1.0.0-main.12.gabc123");
     const client = new FramedClient(undefined, {
