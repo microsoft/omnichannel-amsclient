@@ -385,7 +385,7 @@ class FramedClient {
 
             // The default Microsoft CDN does not host prereleases, so they load the latest stable iframe.
             // A custom host keeps the exact version.
-            const pathVersion = version.includes('-') && this.isDefaultCdnHost() ? 'latest' : version;
+            const pathVersion = version.split('+')[0].includes('-') && this.isDefaultCdnHost() ? 'latest' : version;
             const iframeUrl = `${this.baseUrl}/${pathVersion}/iframe.html`;
             if (document.getElementById(this.iframeId)) {
                 const message = `Cannot load AMS iframe ${iframeUrl}: iframe ID is already in use`;

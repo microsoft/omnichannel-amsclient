@@ -28,6 +28,20 @@ it("loads a prerelease build from the latest CDN path", async () => {
     await loading;
 });
 
+it("keeps a build-metadata version with a hyphen on the exact CDN path", async () => {
+    Reflect.set(config, "sdkVersion", "1.2.3+build-1");
+    const client = new FramedClient(undefined, {
+        baseUrl: "https://oc-cdn-public.azureedge.net/livechatwidget/amsclient",
+        multiClient: true
+    });
+    const loading = (client as any).loadIframe().catch(() => undefined);
+    const iframe = document.getElementById((client as any).iframeId) as HTMLIFrameElement;
+    expect(iframe.src).toContain("/livechatwidget/amsclient/1.2.3+build-1/iframe.html?");
+    expect(iframe.src).not.toContain("/latest/");
+    client.dispose();
+    await loading;
+});
+
 it("keeps the exact prerelease version on a custom host", async () => {
     Reflect.set(config, "sdkVersion", "1.0.0-main.12.gabc123");
     const client = new FramedClient(undefined, {
