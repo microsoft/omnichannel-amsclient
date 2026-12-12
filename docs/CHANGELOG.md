@@ -16,10 +16,15 @@ All notable changes to this project will be documented in this file.
 - Omit raw exception messages, unrecognized request paths, malformed authorities, and backslashes or control characters in URL paths from updated iframe and frameless failure details and telemetry. Strip query and fragment values first. Older iframe telemetry still needs a CDN update.
 - `getViewStatus` and `getView` now check the HTTP status. A failed `getView` no longer returns the error body as the file content.
 - In framed mode, new parents opt in with `replyOnFailure: true`: failed `getViewStatus`/`getView` requests reject, and `skypeTokenAuth` failures settle without rejection. For older parents the iframe preserves view failure replies without a request id, avoiding a false success with undefined file data.
-- Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. npm builds load `<baseUrl>/latest/iframe.html`, so parent and iframe versions can differ. Until the iframe is updated, create/upload failures lack `status` and view failures can still hang.
+- Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. Stable npm builds load `<baseUrl>/<version>/iframe.html`. Prerelease npm builds (versions with `-`) on Microsoft CDN hosts (`oc-cdn-*.azureedge.net` and the US Gov blob host) load `<baseUrl>/latest/iframe.html`, so parent and iframe versions can differ. A custom `baseUrl` keeps the exact version. Until the iframe is updated, create/upload failures lack `status` and view failures can still hang.
 - `instanceof AMSError` now works in the ES5 build, so the original status and request URL are no longer lost when an error is rethrown. The `RequestPath` telemetry field is now populated, with object ids and query strings redacted.
+
 ### Changed
 
+- Load the exact AMS version from the regional CDN and fail if the iframe cannot initialize. Self-hosted framed consumers that pass their own `baseUrl` must publish `<baseUrl>/<exact version>/iframe.html` (prereleases included) before they upgrade. Before, only `<baseUrl>/latest/iframe.html` was needed. Without it, `setup()` rejects after the handshake timeout.
+- The default iframe origin changes from `comms.omnichannelengagementhub.com` to `oc-cdn-ocprod.azureedge.net`. Update host CSP `frame-src` rules to allow the new origin.
+- `setup()` now rejects if the iframe handshake does not complete; an iframe load event alone no longer completes setup.
+- A second framed client with `multiClient` disabled now rejects if the default iframe ID is already in use.
 - Update development dependencies and remove the Jest and ts-jest overrides.
 - Register `window.Microsoft` without using `Reflect`.
 - Add fallback messages when API calls reject with values that have no string message.

@@ -23,34 +23,40 @@ export enum LoadIframeState {
     NotLoaded
 }
 
+export const supportsRegionalVersionedIframe = true;
+
 interface RequestCallback {
     resolve: CallableFunction,
     reject: CallableFunction
 }
 
-const version = sdkVersion || 'latest';
-
 const iframePrefix = 'Microsoft_Omnichannel_AMSClient_Iframe_Window';
+const microsoftCdnHostPattern = /^oc-cdn-[a-z0-9-]+\.azureedge\.(?:net|us)$/;
+const microsoftCdnHosts = ['ocprodocprodnamgs.blob.core.usgovcloudapi.net'];
 
 class FramedClient {
     private runtimeId: string;
     private baseUrl: string;
     private clientId: string;
     private iframeId: string;
-    private origin: string;
-    private targetWindow!: Window; // Reference of window object that sent the message
+    private targetWindow?: Window; // Reference of window object that sent the message
     private requestCallbacks: Record<string, RequestCallback>;  // eslint-disable-line @typescript-eslint/no-explicit-any
     private debug: boolean;
     private chatToken!: OmnichannelChatToken;
     private logger?: AMSLogger;
     private loadIframeState: LoadIframeState;
+    private iframeLoading?: Promise<void>;
+    private cancelIframeLoading?: () => void;
+    private iframeElement?: HTMLIFrameElement;
     private scenarioMarker?: ScenarioMarker;
+    private messageListener = (event: MessageEvent): void => { void this.handleEvent(event); };
+    private messageListenerRegistered = false;
+    private skypeTokenAuthSeq = 0;
 
     constructor(logger: AMSLogger | undefined = undefined, framedClientConfig: FramedClientConfig | undefined = undefined) {
         this.runtimeId = uuidv4();
         this.baseUrl = baseUrl;
         this.clientId = uuidv4();
-        this.origin = window.location.origin;
         this.requestCallbacks = {};
         this.debug = false;
         this.loadIframeState = LoadIframeState.NotLoaded;
@@ -83,15 +89,18 @@ class FramedClient {
 
         this.debug && console.log(`[FramedClient][setup]`);
         this.debug && console.time('ams:setup');
-        this.onMessageEvent((event: MessageEvent) => this.handleEvent(event));  // eslint-disable-line @typescript-eslint/no-explicit-any
-
         if (!platform.isBrowser()) {
             throw new Error('FramedMode was used in non-Web platform');
         }
 
-        // in case the load is called multiple times, we just dont load the iframe again
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
+        try {
+            await this.ensureIframeLoaded();
+        } catch (error) {
+            this.scenarioMarker?.failScenario(FramedClientEventName.Setup, {
+                AMSClientRuntimeId: this.runtimeId,
+                ExceptionDetails: error instanceof Error ? error.message : String(error)
+            });
+            throw error;
         }
 
         this.scenarioMarker?.completeScenario(FramedClientEventName.Setup, {
@@ -100,18 +109,6 @@ class FramedClient {
 
         this.debug && console.timeEnd('ams:setup');
 
-        /// since the promisse is hold and not released until there is a result, we are certain of the state
-        if (this.loadIframeState === LoadIframeState.Failed) {
-            !GlobalConfiguration.silentError && console.error('iframe not loaded');
-            const exceptionDetails = {
-                Reason: 'LoadIframeFailed',
-                Message: 'iframe not loaded'
-            };
-            this.scenarioMarker?.failScenario(FramedClientEventName.Setup, {
-                AMSClientRuntimeId: this.runtimeId,
-                ExceptionDetails: JSON.stringify(exceptionDetails)
-            });
-        }
     }
 
     public async initialize(initConfig: InitConfig): Promise<void> {
@@ -126,7 +123,24 @@ class FramedClient {
         this.debug && console.log(`[FramedClient][initialize]`);
         this.debug && console.time('ams:initialize');
 
-        this.skypeTokenAuth();
+        const authProps = { AMSClientRuntimeId: this.runtimeId, ChatId: this.chatToken?.chatId };
+        const seq = ++this.skypeTokenAuthSeq;
+        this.scenarioMarker?.cancelScenario(FramedClientEventName.SkypeTokenAuth);
+        this.scenarioMarker?.startScenario(FramedClientEventName.SkypeTokenAuth, authProps);
+        this.skypeTokenAuth().then(() => {
+            if (seq !== this.skypeTokenAuthSeq) {
+                return;
+            }
+            this.scenarioMarker?.completeScenario(FramedClientEventName.SkypeTokenAuth, authProps);
+        }).catch((error) => {
+            if (seq !== this.skypeTokenAuthSeq) {
+                return;
+            }
+            this.scenarioMarker?.failScenario(FramedClientEventName.SkypeTokenAuth, {
+                ...authProps,
+                ExceptionDetails: error instanceof Error ? error.message : String(error)
+            });
+        });
         this.debug && console.timeEnd('ams:initialize');
         this.scenarioMarker?.completeScenario(FramedClientEventName.Initialize, {
             AMSClientRuntimeId: this.runtimeId,
@@ -142,9 +156,7 @@ class FramedClient {
             chatToken: chatToken || this.chatToken
         };
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
         this.debug && console.timeEnd('ams:skypeTokenAuth');
         return new Promise((resolve, reject) => {
             this.postMessage(PostMessageEventType.Request, PostMessageEventName.SkypeTokenAuth, data, resolve, reject);
@@ -162,9 +174,7 @@ class FramedClient {
             supportedImagesMimeTypes
         };
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
         this.debug && console.timeEnd('ams:createObject');
         return new Promise((resolve, reject) => {
             this.postMessage(PostMessageEventType.Request, PostMessageEventName.CreateObject, data, resolve, reject);
@@ -182,9 +192,7 @@ class FramedClient {
             supportedImagesMimeTypes
         };
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
 
         this.debug && console.timeEnd('ams:uploadDocument');
         return new Promise((resolve, reject) => {
@@ -201,9 +209,7 @@ class FramedClient {
             supportedImagesMimeTypes
         }
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
         this.debug && console.timeEnd('ams:getViewStatus');
         return new Promise((resolve, reject) => {
             this.postMessage(PostMessageEventType.Request, PostMessageEventName.GetViewStatus, data, resolve, reject);
@@ -220,9 +226,7 @@ class FramedClient {
             supportedImagesMimeTypes
         }
 
-        if(this.loadIframeState === LoadIframeState.NotLoaded) {
-            await this.loadIframe();
-        }
+        await this.ensureIframeLoaded();
 
         this.debug && console.timeEnd('ams:getView');
         return new Promise((resolve, reject) => {
@@ -254,6 +258,8 @@ class FramedClient {
 
         if (!this.targetWindow) {
             !GlobalConfiguration.silentError && console.error('Target window not found!');
+            delete this.requestCallbacks[requestId];
+            reject(new Error('AMS iframe is not loaded'));
             return;
         }
 
@@ -269,21 +275,14 @@ class FramedClient {
     }
 
     public async handleEvent(event: MessageEvent): Promise<void> {  // eslint-disable-line @typescript-eslint/no-explicit-any
-        if (event.origin !== this.origin && !this.baseUrl.includes(event.origin)) {
-            return;
-        }
-
-        if (event.data.clientId !== this.clientId) {
+        const iframeOrigin = new URL(this.baseUrl || window.location.href, window.location.href).origin;
+        if (!this.targetWindow || event.source !== this.targetWindow ||
+            event.origin !== iframeOrigin || event.data?.clientId !== this.clientId) {
             return;
         }
 
         /* istanbul ignore next */
         this.debug && console.log(event);
-
-        // Finds target window to post message back
-        if (event.source) {
-             this.targetWindow = event.source as Window;
-        }
 
         if (event.data.eventType === PostMessageEventType.Response) {
             /* istanbul ignore next */
@@ -326,86 +325,160 @@ class FramedClient {
     }
 
     public dispose(): void {
-        document.getElementById(this.iframeId)?.remove();
+        this.skypeTokenAuthSeq++;
+        this.scenarioMarker?.cancelScenario(FramedClientEventName.SkypeTokenAuth);
+        this.cancelIframeLoading?.();
+        if (this.messageListenerRegistered) {
+            window.removeEventListener('message', this.messageListener, true);
+            this.messageListenerRegistered = false;
+        }
+        this.iframeLoading = undefined;
+        this.iframeElement?.remove();
+        this.iframeElement = undefined;
+        this.targetWindow = undefined;
         this.requestCallbacks = {};
         this.loadIframeState = LoadIframeState.NotLoaded;
+    }
+
+    private isDefaultCdnHost(): boolean {
+        try {
+            const hostname = new URL(this.baseUrl).hostname;
+            return microsoftCdnHostPattern.test(hostname) || microsoftCdnHosts.includes(hostname);
+        } catch {
+            return false;
+        }
+    }
+
+    private async ensureIframeLoaded(): Promise<void> {
+        if (!this.messageListenerRegistered) {
+            this.onMessageEvent(this.messageListener);
+            this.messageListenerRegistered = true;
+        }
+        if (this.loadIframeState !== LoadIframeState.Loaded) {
+            try {
+                await this.loadIframe();
+            } catch (error) {
+                if (this.loadIframeState === LoadIframeState.Failed) {
+                    this.targetWindow = undefined;
+                    if (this.messageListenerRegistered) {
+                        window.removeEventListener('message', this.messageListener, true);
+                        this.messageListenerRegistered = false;
+                    }
+                }
+                throw error;
+            }
+        }
     }
 
     private async loadIframe(): Promise<void> {
         const IFRAME_LOAD_TIMEOUT_MS = 10000;
 
-        return new Promise((resolve, reject) => {
+        if (this.iframeLoading) {
+            return this.iframeLoading;
+        }
+
+        const loading = new Promise<void>((resolve, reject) => {
             this.scenarioMarker?.startScenario(FramedClientEventName.LoadIframe, {
                 AMSClientRuntimeId: this.runtimeId
             });
 
             this.debug && console.log(`[FramedClient][loadIframe]`);
             this.debug && console.time('ams:loadIframe');
-            // next block is to check if the iframe is already loaded and preveent double loading in an efortless way
-            if(this.loadIframeState === LoadIframeState.Loading || this.loadIframeState === LoadIframeState.Loaded) {
-                this.scenarioMarker?.completeScenario(FramedClientEventName.LoadIframe, {
-                    AMSClientRuntimeId: this.runtimeId
-                });
-                resolve();
-                return;
-            }
-
-            // if the iframe is already loaded, we just resolve the promise
-            const currentIframe = document.getElementById(this.iframeId);
-            if (currentIframe) {
-                this.loadIframeState = LoadIframeState.Loaded;
-                this.scenarioMarker?.completeScenario(FramedClientEventName.LoadIframe, {
-                    AMSClientRuntimeId: this.runtimeId
-                });
-                resolve();
-                return;
-            }
-            // at this point, is assured that the iframe is not loaded yet, so we can proceed to load it
-            /* istanbul ignore next */
-            const iframeElement: HTMLIFrameElement = document.createElement('iframe');
-            iframeElement.id = this.iframeId;
-            iframeElement.src = `${this.baseUrl}/${version}/iframe.html?clientId=${this.clientId}&debug=${this.debug}&telemetry=true`;
-            //controlling iframe state to prevent clashing calls
-            this.loadIframeState = LoadIframeState.Loading;
-
-            // Safety net: reject if iframe doesn't fire load or error (e.g., blocked by browser policies)
-            const timeoutId = setTimeout(() => {
+            let version: string;
+            try {
+                version = sdkVersion || require('../package.json').version; // eslint-disable-line @typescript-eslint/no-require-imports
+                if (typeof version !== 'string' || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version)) {
+                    throw new Error('AMS client version is missing or invalid');
+                }
+            } catch {
                 this.loadIframeState = LoadIframeState.Failed;
                 const exceptionDetails = {
-                    Reason: 'LoadIframeTimeout',
-                    Message: `Iframe did not load within ${IFRAME_LOAD_TIMEOUT_MS}ms`
+                    Reason: 'InvalidVersion',
+                    Message: `Cannot load AMS iframe at ${this.baseUrl}: AMS client version is missing or invalid`
                 };
                 this.scenarioMarker?.failScenario(FramedClientEventName.LoadIframe, {
                     AMSClientRuntimeId: this.runtimeId,
                     ExceptionDetails: JSON.stringify(exceptionDetails)
                 });
-                iframeElement.remove();
                 reject(new Error(exceptionDetails.Message));
-            }, IFRAME_LOAD_TIMEOUT_MS);
+                return;
+            }
 
-            iframeElement.addEventListener('load', () => {
+            // The default Microsoft CDN does not host prereleases, so they load the latest stable iframe.
+            // A custom host keeps the exact version.
+            const pathVersion = version.split('+')[0].includes('-') && this.isDefaultCdnHost() ? 'latest' : version;
+            const iframeUrl = `${this.baseUrl}/${pathVersion}/iframe.html`;
+            if (document.getElementById(this.iframeId)) {
+                const message = `Cannot load AMS iframe ${iframeUrl}: iframe ID is already in use`;
+                this.loadIframeState = LoadIframeState.Failed;
+                this.scenarioMarker?.failScenario(FramedClientEventName.LoadIframe, {
+                    AMSClientRuntimeId: this.runtimeId,
+                    ExceptionDetails: JSON.stringify({ Reason: 'IframeIdInUse', Message: message })
+                });
+                reject(new Error(message));
+                return;
+            }
+
+            const iframeElement: HTMLIFrameElement = document.createElement('iframe');
+            this.iframeElement = iframeElement;
+            iframeElement.id = this.iframeId;
+            iframeElement.src = `${iframeUrl}?clientId=${this.clientId}&debug=${this.debug}&telemetry=true`;
+            this.loadIframeState = LoadIframeState.Loading;
+
+            const fail = (reason: string): void => {
+                const message = `AMS iframe ${iframeUrl} ${reason}`;
                 clearTimeout(timeoutId);
-                /* istanbul ignore next */
-                this.debug && console.log('iframe loaded!');
+                window.removeEventListener('message', onReady);
+                iframeElement.removeEventListener('error', onError);
+                this.cancelIframeLoading = undefined;
+                this.loadIframeState = LoadIframeState.Failed;
+                this.targetWindow = undefined;
+                this.scenarioMarker?.failScenario(FramedClientEventName.LoadIframe, {
+                    AMSClientRuntimeId: this.runtimeId,
+                    ExceptionDetails: JSON.stringify({ Reason: 'LoadIframeFailed', Message: message })
+                });
+                iframeElement.remove();
+                this.iframeElement = undefined;
+                reject(new Error(message));
+            };
+
+            const onReady = (event: MessageEvent): void => {
+                if (event.origin !== new URL(iframeUrl, window.location.href).origin ||
+                    !iframeElement.contentWindow || event.source !== iframeElement.contentWindow ||
+                    event.data?.clientId !== this.clientId ||
+                    event.data?.eventType !== PostMessageEventType.Response ||
+                    event.data?.eventName !== PostMessageEventName.IframeLoaded ||
+                    event.data?.eventStatus !== PostMessageEventStatus.Success) {
+                    return;
+                }
+                clearTimeout(timeoutId);
+                window.removeEventListener('message', onReady);
+                iframeElement.removeEventListener('error', onError);
+                this.cancelIframeLoading = undefined;
+                this.targetWindow = iframeElement.contentWindow;
                 this.loadIframeState = LoadIframeState.Loaded;
                 this.scenarioMarker?.completeScenario(FramedClientEventName.LoadIframe, {
                     AMSClientRuntimeId: this.runtimeId
                 });
                 resolve();
-            });
-
-            iframeElement.addEventListener('error', () => {
-                clearTimeout(timeoutId);
-                this.loadIframeState = LoadIframeState.Failed;
-                this.scenarioMarker?.failScenario(FramedClientEventName.LoadIframe, {
-                    AMSClientRuntimeId: this.runtimeId
-                });
-                iframeElement.remove();
-                reject(new Error('Iframe load failed'));
-            });
+            };
+            const onError = (): void => fail('failed to load');
+            const timeoutId = setTimeout(() => fail(`did not complete the handshake within ${IFRAME_LOAD_TIMEOUT_MS}ms`), IFRAME_LOAD_TIMEOUT_MS);
+            this.cancelIframeLoading = () => fail('was disposed before the handshake');
+            window.addEventListener('message', onReady);
+            iframeElement.addEventListener('error', onError, { once: true });
             document.head.append(iframeElement);
             this.debug && console.timeEnd('ams:loadIframe');
         });
+        this.iframeLoading = loading;
+        try {
+            await loading;
+        } catch (error) {
+            if (this.iframeLoading === loading) {
+                this.iframeLoading = undefined;
+            }
+            throw error;
+        }
     }
 }
 

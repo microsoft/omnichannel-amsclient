@@ -60,9 +60,9 @@ describe('IframeCommunicator', () => {
             jest.spyOn(communicator, 'postMessage').mockImplementation((eventType, eventName, data, eventStatus) => {
                 replies.push(data);
                 void client.handleEvent({
-                    origin: window.location.origin, source: null,
+                    origin: window.location.origin, source: window,
                     data: { clientId: client['clientId'], eventType, eventName, eventStatus, ...data }
-                } as MessageEvent);
+                } as unknown as MessageEvent);
             });
         }
         const viewLocations = {
@@ -150,9 +150,9 @@ describe('IframeCommunicator', () => {
             jest.spyOn(communicator, 'postMessage').mockImplementation((eventType, eventName, data, eventStatus) => {
                 void client.handleEvent({
                     origin: window.location.origin,
-                    source: null,
+                    source: window,
                     data: { clientId: client['clientId'], eventType, eventName, eventStatus, ...data }
-                } as MessageEvent);
+                } as unknown as MessageEvent);
             });
         }
         const blob = new Blob(['fixture image'], { type: 'image/png' });
@@ -231,7 +231,8 @@ describe('IframeCommunicator', () => {
     it.each(cases.slice(3))('%s failure round trip rejects with status instead of resolving file data', async (eventName, apiName, request) => {
         const client = new FramedClient();
         const sendRequest = jest.fn();
-        (client as any).targetWindow = { postMessage: sendRequest };
+        (client as any).targetWindow = window;
+        jest.spyOn(window, 'postMessage').mockImplementation(sendRequest as any);
         const resolve = jest.fn();
         const reject = jest.fn();
 
@@ -246,9 +247,9 @@ describe('IframeCommunicator', () => {
         const [eventType, responseEventName, data, eventStatus] = sendResponse.mock.calls[0];
         await client.handleEvent({
             origin: window.location.origin,
-            source: null,
+            source: window,
             data: { clientId: requestData.clientId, eventType, eventName: responseEventName, eventStatus, ...data }
-        } as MessageEvent);
+        } as unknown as MessageEvent);
 
         expect(resolve).not.toHaveBeenCalled();
         expect(reject).toHaveBeenCalledTimes(1);
