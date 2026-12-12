@@ -51,6 +51,7 @@ class FramedClient {
     private scenarioMarker?: ScenarioMarker;
     private messageListener = (event: MessageEvent): void => { void this.handleEvent(event); };
     private messageListenerRegistered = false;
+    private skypeTokenAuthSeq = 0;
 
     constructor(logger: AMSLogger | undefined = undefined, framedClientConfig: FramedClientConfig | undefined = undefined) {
         this.runtimeId = uuidv4();
@@ -124,9 +125,16 @@ class FramedClient {
 
         const authProps = { AMSClientRuntimeId: this.runtimeId, ChatId: this.chatToken?.chatId };
         this.scenarioMarker?.startScenario(FramedClientEventName.SkypeTokenAuth, authProps);
+        const seq = ++this.skypeTokenAuthSeq;
         this.skypeTokenAuth().then(() => {
+            if (seq !== this.skypeTokenAuthSeq) {
+                return;
+            }
             this.scenarioMarker?.completeScenario(FramedClientEventName.SkypeTokenAuth, authProps);
         }).catch((error) => {
+            if (seq !== this.skypeTokenAuthSeq) {
+                return;
+            }
             this.scenarioMarker?.failScenario(FramedClientEventName.SkypeTokenAuth, {
                 ...authProps,
                 ExceptionDetails: error instanceof Error ? error.message : String(error)
