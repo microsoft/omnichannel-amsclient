@@ -43,7 +43,8 @@ describe('IframeCommunicator', () => {
         ['framed', 'expired'], ['framedless', 'expired'],
         ['framed', 'native-missing-view'], ['framedless', 'native-missing-view'],
         ['framed', 'native-expired'], ['framedless', 'native-expired'],
-        ['framed', 'non-string'], ['framedless', 'non-string']
+        ['framed', 'non-string'], ['framedless', 'non-string'],
+        ['framed', 'foreign-host'], ['framedless', 'foreign-host']
     ] as const)('%s %s failure redacts response details and telemetry', async (mode, failureKind) => {
         const telemetry = jest.fn();
         const logger = new AMSLogger({ logClientSdkTelemetryEvent: telemetry });
@@ -60,9 +61,9 @@ describe('IframeCommunicator', () => {
             jest.spyOn(communicator, 'postMessage').mockImplementation((eventType, eventName, data, eventStatus) => {
                 replies.push(data);
                 void client.handleEvent({
-                    origin: window.location.origin, source: null,
+                    origin: window.location.origin, source: window,
                     data: { clientId: client['clientId'], eventType, eventName, eventStatus, ...data }
-                } as MessageEvent);
+                } as unknown as MessageEvent);
             });
         }
         const viewLocations = {
@@ -77,11 +78,12 @@ describe('IframeCommunicator', () => {
             expired: 'https://us-api.asm.skype.com/view/synthetic-object-id',
             'native-missing-view': 'https://us-api.asm.skype.com/view/synthetic-object-id',
             'native-expired': 'https://us-api.asm.skype.com/view/synthetic-object-id',
+            'foreign-host': 'https://attacker.example/v1/objects/synthetic-object-id/views/original?sig=synthetic-secret',
             'non-string': {} as unknown as string
         };
         const viewLocation = viewLocations[failureKind];
         const reasonCollision = failureKind.startsWith('native-');
-        const nativeFailure = failureKind === 'native' || failureKind === 'non-string' || reasonCollision || failureKind.startsWith('encoded-');
+        const nativeFailure = failureKind === 'native' || failureKind === 'non-string' || failureKind === 'foreign-host' || reasonCollision || failureKind.startsWith('encoded-');
         const reason = failureKind === 'missing-view' ? 'AMSViewLocationMissing'
             : failureKind === 'expired' ? 'AMSContentExpired' : undefined;
         global.fetch = reason
@@ -109,7 +111,7 @@ describe('IframeCommunicator', () => {
             ? 'https://us-api.asm.skype.com/v1/objects/{id}/views/original' : '';
         expect(failure).toMatchObject({ message: reason || reasonCollision ? 'getViewStatus' : 'getView' });
         if (!reason && !reasonCollision) {
-            if (failureKind === 'non-string') {
+            if (failureKind === 'non-string' || failureKind === 'foreign-host') {
                 expect(global.fetch).not.toHaveBeenCalled();
             } else {
                 expect(global.fetch).toHaveBeenCalledTimes(1);
@@ -150,9 +152,9 @@ describe('IframeCommunicator', () => {
             jest.spyOn(communicator, 'postMessage').mockImplementation((eventType, eventName, data, eventStatus) => {
                 void client.handleEvent({
                     origin: window.location.origin,
-                    source: null,
+                    source: window,
                     data: { clientId: client['clientId'], eventType, eventName, eventStatus, ...data }
-                } as MessageEvent);
+                } as unknown as MessageEvent);
             });
         }
         const blob = new Blob(['fixture image'], { type: 'image/png' });
@@ -231,7 +233,8 @@ describe('IframeCommunicator', () => {
     it.each(cases.slice(3))('%s failure round trip rejects with status instead of resolving file data', async (eventName, apiName, request) => {
         const client = new FramedClient();
         const sendRequest = jest.fn();
-        (client as any).targetWindow = { postMessage: sendRequest };
+        (client as any).targetWindow = window;
+        jest.spyOn(window, 'postMessage').mockImplementation(sendRequest as any);
         const resolve = jest.fn();
         const reject = jest.fn();
 
@@ -246,9 +249,9 @@ describe('IframeCommunicator', () => {
         const [eventType, responseEventName, data, eventStatus] = sendResponse.mock.calls[0];
         await client.handleEvent({
             origin: window.location.origin,
-            source: null,
+            source: window,
             data: { clientId: requestData.clientId, eventType, eventName: responseEventName, eventStatus, ...data }
-        } as MessageEvent);
+        } as unknown as MessageEvent);
 
         expect(resolve).not.toHaveBeenCalled();
         expect(reject).toHaveBeenCalledTimes(1);
