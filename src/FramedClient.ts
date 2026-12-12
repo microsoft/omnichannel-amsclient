@@ -122,10 +122,13 @@ class FramedClient {
         this.debug && console.log(`[FramedClient][initialize]`);
         this.debug && console.time('ams:initialize');
 
-        this.skypeTokenAuth().catch((error) => {
-            this.scenarioMarker?.failScenario(FramedClientEventName.Initialize, {
-                AMSClientRuntimeId: this.runtimeId,
-                ChatId: this.chatToken?.chatId,
+        const authProps = { AMSClientRuntimeId: this.runtimeId, ChatId: this.chatToken?.chatId };
+        this.scenarioMarker?.startScenario(FramedClientEventName.SkypeTokenAuth, authProps);
+        this.skypeTokenAuth().then(() => {
+            this.scenarioMarker?.completeScenario(FramedClientEventName.SkypeTokenAuth, authProps);
+        }).catch((error) => {
+            this.scenarioMarker?.failScenario(FramedClientEventName.SkypeTokenAuth, {
+                ...authProps,
                 ExceptionDetails: error instanceof Error ? error.message : String(error)
             });
         });
