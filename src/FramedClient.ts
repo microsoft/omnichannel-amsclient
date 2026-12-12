@@ -124,8 +124,9 @@ class FramedClient {
         this.debug && console.time('ams:initialize');
 
         const authProps = { AMSClientRuntimeId: this.runtimeId, ChatId: this.chatToken?.chatId };
-        this.scenarioMarker?.startScenario(FramedClientEventName.SkypeTokenAuth, authProps);
         const seq = ++this.skypeTokenAuthSeq;
+        this.scenarioMarker?.cancelScenario(FramedClientEventName.SkypeTokenAuth);
+        this.scenarioMarker?.startScenario(FramedClientEventName.SkypeTokenAuth, authProps);
         this.skypeTokenAuth().then(() => {
             if (seq !== this.skypeTokenAuthSeq) {
                 return;
@@ -324,6 +325,8 @@ class FramedClient {
     }
 
     public dispose(): void {
+        this.skypeTokenAuthSeq++;
+        this.scenarioMarker?.cancelScenario(FramedClientEventName.SkypeTokenAuth);
         this.cancelIframeLoading?.();
         if (this.messageListenerRegistered) {
             window.removeEventListener('message', this.messageListener, true);

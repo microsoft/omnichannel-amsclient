@@ -195,6 +195,45 @@ describe("operations while the iframe is not loaded", () => {
         }
     });
 
+    it("overlapping initialize() measures the latest SkypeTokenAuth from its own start", async () => {
+        jest.useFakeTimers();
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        try {
+            const logger = { log: jest.fn() };
+            const client = new FramedClient(logger as any, { baseUrl, multiClient: true });
+            await client.initialize({ chatToken: { chatId: "chat1" } as any });
+            await jest.advanceTimersByTimeAsync(4000);
+            await client.initialize({ chatToken: { chatId: "chat2" } as any });
+            await jest.advanceTimersByTimeAsync(10000);
+            const errors = logger.log.mock.calls.filter((c: any[]) => c[0] === "ERROR" && c[1] === "FramedClientSkypeTokenAuth");
+            expect(errors).toHaveLength(1);
+            expect(errors[0][2].ChatId).toBe("chat2");
+            expect(errors[0][2].ElapsedTimeInMilliseconds).toBeLessThan(7000);
+            client.dispose();
+        } finally {
+            warn.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
+    it("dispose() before the handshake logs no SkypeTokenAuth error", async () => {
+        jest.useFakeTimers();
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        try {
+            const logger = { log: jest.fn() };
+            const client = new FramedClient(logger as any, { baseUrl, multiClient: true });
+            await client.initialize({ chatToken: { chatId: "chat" } as any });
+            client.dispose();
+            await jest.advanceTimersByTimeAsync(10000);
+            const errors = logger.log.mock.calls.filter((c: any[]) => c[0] === "ERROR" && c[1] === "FramedClientSkypeTokenAuth");
+            expect(errors).toHaveLength(0);
+            expect(warn).not.toHaveBeenCalled();
+        } finally {
+            warn.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
     it("restores the response listener when an operation retries after a failed setup", async () => {
         jest.useFakeTimers();
         try {
