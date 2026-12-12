@@ -14,12 +14,12 @@ declare global {
 export default createAMSClient;
 
 (() => {
-  if (typeof window === undefined) {
+  if (typeof window === "undefined") {
     throw new Error(`window object not found`);
   }
 
   // Check existence of global objects to avoid overwrite/clashing
-  if (!("Microsoft" in window)) {
+  if (!("Microsoft" in (window as object))) {
     window.Microsoft = {};
   }
 
