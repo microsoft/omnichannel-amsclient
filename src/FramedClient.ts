@@ -366,11 +366,11 @@ class FramedClient {
             this.debug && console.time('ams:loadIframe');
             let version: string;
             try {
-                version = sdkVersion || require('../package.json').version; // eslint-disable-line @typescript-eslint/no-var-requires
+                version = sdkVersion || require('../package.json').version; // eslint-disable-line @typescript-eslint/no-require-imports
                 if (typeof version !== 'string' || !/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(version)) {
                     throw new Error('AMS client version is missing or invalid');
                 }
-            } catch (error) {
+            } catch {
                 this.loadIframeState = LoadIframeState.Failed;
                 const exceptionDetails = {
                     Reason: 'InvalidVersion',
