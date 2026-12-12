@@ -38,6 +38,9 @@ All notable changes to this project will be documented in this file.
 - The default iframe origin changes from `comms.omnichannelengagementhub.com` to `oc-cdn-ocprod.azureedge.net`. Update host CSP `frame-src` rules to allow the new origin.
 - `setup()` now rejects if the iframe handshake does not complete; an iframe load event alone no longer completes setup.
 - A second framed client with `multiClient` disabled now rejects if the default iframe ID is already in use.
+- Update development dependencies and remove the Jest and ts-jest overrides.
+- Register `window.Microsoft` without using `Reflect`.
+- Add fallback messages when API calls reject with values that have no string message.
 - Release builds use lockfile-only installation and local version preparation; only the separate tarball-publishing job receives OIDC permission.
 - Main prereleases use npm dist-tag `next`; stable release tags use `latest`. Existing versions are not retagged.
 - Main prerelease versions include the workflow run number (`X.Y.Z-main.<run>.g<sha>`), so newer builds sort higher. A main publish is skipped when `main` has moved to a newer commit or `next` already has a build from the same or a later run, so re-runs cannot move `next` backwards.

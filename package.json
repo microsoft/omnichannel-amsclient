@@ -13,7 +13,7 @@
   "scripts": {
     "build:tsc": "tsc",
     "test": "jest",
-    "lint": "eslint src --ext .ts"
+    "lint": "cross-env ESLINT_USE_FLAT_CONFIG=false eslint src --ext .ts"
   },
   "author": "Microsoft Corporation",
   "license": "MIT",
@@ -23,24 +23,15 @@
   },
   "homepage": "https://github.com/microsoft/omnichannel-amsclient#readme",
   "devDependencies": {
-    "@types/jest": "^26.0.24",
-    "@typescript-eslint/eslint-plugin": "^4.28.5",
-    "@typescript-eslint/parser": "^4.28.5",
-    "cross-env": "^7.0.3",
-    "esbuild": "^0.27.2",
-    "eslint": "^7.31.0",
-    "jest": "^27.0.6",
-    "ts-jest": "^27.0.4",
-    "typescript": "^4.2.4"
-  },
-  "overrides": {
-    "jest": {
-      "@babel/core": "^7.29.7",
-      "lodash": "4.18.1"
-    },
-    "ts-jest": {
-      "@babel/core": "^7.29.7",
-      "lodash": "4.18.1"
-    }
+    "@types/jest": "^30.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@typescript-eslint/parser": "^8.73.0",
+    "cross-env": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "jest": "^30.4.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3"
   }
 }

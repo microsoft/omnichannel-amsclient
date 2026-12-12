@@ -122,6 +122,14 @@ const defineTypeForOperation = (fileType: string, apiOperation: string, supporte
     return apiOperation === AmsApiOperation.Create ? DocumentTypes.CreateDocumentType : DocumentTypes.UploadDocumentType;
 }
 
+const getErrorMessage = (error: unknown, fallback: string): string => {
+    if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+        return error.message || fallback;
+    }
+
+    return fallback;
+}
+
 const skypeTokenAuth = async (chatToken: OmnichannelChatToken): Promise<Response> => {
     GlobalConfiguration.debug && console.log(`[API][skypeTokenAuth]`);
 
@@ -153,7 +161,7 @@ const skypeTokenAuth = async (chatToken: OmnichannelChatToken): Promise<Response
         if (error instanceof AMSError) {
             throw error;
         }
-        throw new AMSError(error.message || 'AMSAuth', url, error);
+        throw new AMSError(getErrorMessage(error, 'AMSAuth'), url, error);
     }
 }
 
@@ -196,7 +204,7 @@ const createObject = async (id: string, file: File, chatToken: OmnichannelChatTo
         if (error instanceof AMSError) {
             throw error;
         }
-        throw new AMSError(error.message || 'AMSCreateObjectFailed', url, error);
+        throw new AMSError(getErrorMessage(error, 'AMSCreateObjectFailed'), url, error);
     }
 }
 
@@ -236,7 +244,7 @@ const uploadDocument = async (documentId: string, file: File | AMSFileInfo, chat
         if (error instanceof AMSError) {
             throw error;
         }
-        throw new AMSError(error.message || 'AMSUploadDocumentFailed', url, error);
+        throw new AMSError(getErrorMessage(error, 'AMSUploadDocumentFailed'), url, error);
     }
 }
 
@@ -281,7 +289,7 @@ const getViewStatus = async (fileMetadata: FileMetadata, chatToken: OmnichannelC
         if (error instanceof AMSError) {
             throw error;
         }
-        throw new AMSError(error.message || 'AMSGetViewStatusFailed', url, error);
+        throw new AMSError(getErrorMessage(error, 'AMSGetViewStatusFailed'), url, error);
     }
 }
 
@@ -320,7 +328,7 @@ const getView = async (fileMetadata: FileMetadata, viewLocation: string, chatTok
         if (error instanceof AMSError) {
             throw error;
         }
-        throw new AMSError(error.message || 'AMSGetViewFailed', url, error);
+        throw new AMSError(getErrorMessage(error, 'AMSGetViewFailed'), url, error);
     }
 }
 
