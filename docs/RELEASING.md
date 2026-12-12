@@ -101,7 +101,7 @@ The workflow packs the package once. It publishes that `.tgz` file to npm and at
 
 ### CDN Release
 
-This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://comms.omnichannelengagementhub.com/ams`. The CDN bundles are deployed outside this repository through EV2. This repository does not define the EV2 host, version mapping, or `latest` behavior.
+This repository does not deploy the CDN. No GitHub workflow uploads bundles to `https://oc-cdn-ocprod.azureedge.net/livechatwidget/amsclient`. The CDN bundles are deployed outside this repository through EV2. This repository does not define the EV2 host, version mapping, or `latest` behavior.
 
 The npm package loads the iframe from the CDN. `FramedClient` uses the `package.json` version, so a stable build loads `<baseUrl>/<version>/iframe.html`. A prerelease on Microsoft CDN hosts loads `<baseUrl>/latest/iframe.html`. EV2 builds the CDN files from the npm package, so publish to npm first. Then run the EV2 stages until `<version>/iframe.html` returns HTTP 200 on every CDN host. Until then, a framed client on the new version fails in `setup()`, so hosts must not upgrade before that check passes.
 
