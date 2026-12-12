@@ -164,8 +164,33 @@ describe("operations while the iframe is not loaded", () => {
             expect(logger.log).toHaveBeenCalledWith("ERROR", "FramedClientSkypeTokenAuth", expect.objectContaining({
                 ExceptionDetails: expect.stringContaining("did not complete the handshake")
             }));
+            expect(warn).not.toHaveBeenCalled();
             client.dispose();
         } finally {
+            jest.restoreAllMocks();
+            jest.useRealTimers();
+        }
+    });
+
+    it("overlapping initialize() calls log one SkypeTokenAuth error for the latest call", async () => {
+        jest.useFakeTimers();
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+        try {
+            const logger = { log: jest.fn() };
+            const client = new FramedClient(logger as any, { baseUrl, multiClient: true });
+            await client.initialize({ chatToken: { chatId: "chat1" } as any });
+            await client.initialize({ chatToken: { chatId: "chat2" } as any });
+            jest.advanceTimersByTime(10000);
+            await Promise.resolve();
+            await Promise.resolve();
+            await jest.advanceTimersByTimeAsync(0);
+            const errors = logger.log.mock.calls.filter((c: any[]) => c[0] === "ERROR" && c[1] === "FramedClientSkypeTokenAuth");
+            expect(errors).toHaveLength(1);
+            expect(errors[0][2]).toEqual(expect.objectContaining({ ChatId: "chat2" }));
+            expect(warn).not.toHaveBeenCalled();
+            client.dispose();
+        } finally {
+            jest.restoreAllMocks();
             jest.useRealTimers();
         }
     });
