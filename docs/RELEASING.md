@@ -126,7 +126,7 @@ gh release view "v$VERSION" --repo microsoft/omnichannel-amsclient
 # Check the versioned CDN bundle
 curl -I "https://oc-cdn-ocprod.azureedge.net/livechatwidget/amsclient/$VERSION/iframe.html"
 
-# Check that the prerelease fallback exists on each Microsoft CDN host (expect HTTP 200)
+# Check that the prerelease fallback exists on the 3 default host names (expect HTTP 200); see the P4 host list for all 17
 for HOST in oc-cdn-ocprod.azureedge.net oc-cdn-public.azureedge.net oc-cdn-ocprod.azureedge.us; do
   curl -sI -o /dev/null -w "%{http_code} $HOST\n" "https://$HOST/livechatwidget/amsclient/latest/iframe.html"
 done
