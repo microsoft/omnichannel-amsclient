@@ -150,6 +150,26 @@ describe("operations while the iframe is not loaded", () => {
         expect(Object.keys((client as any).requestCallbacks)).toHaveLength(0);
     });
 
+    it("initialize() handles a handshake timeout by failing the Initialize scenario", async () => {
+        jest.useFakeTimers();
+        try {
+            const scenarioMarker = { startScenario: jest.fn(), completeScenario: jest.fn(), failScenario: jest.fn() };
+            const client = new FramedClient(undefined, { baseUrl, multiClient: true });
+            (client as any).scenarioMarker = scenarioMarker;
+            await client.initialize({ chatToken: { chatId: "chat" } as any });
+            jest.advanceTimersByTime(10000);
+            await Promise.resolve();
+            await Promise.resolve();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(scenarioMarker.failScenario).toHaveBeenCalledWith("FramedClientInitialize", expect.objectContaining({
+                ExceptionDetails: expect.stringContaining("did not complete the handshake")
+            }));
+            client.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it("restores the response listener when an operation retries after a failed setup", async () => {
         jest.useFakeTimers();
         try {
