@@ -25,6 +25,11 @@ export enum LoadIframeState {
 
 export const supportsRegionalVersionedIframe = true;
 
+interface SkypeTokenAuthFailure {
+    failed: true;
+    status?: number;
+}
+
 interface RequestCallback {
     resolve: CallableFunction,
     reject: CallableFunction
@@ -127,8 +132,15 @@ class FramedClient {
         const seq = ++this.skypeTokenAuthSeq;
         this.scenarioMarker?.cancelScenario(FramedClientEventName.SkypeTokenAuth);
         this.scenarioMarker?.startScenario(FramedClientEventName.SkypeTokenAuth, authProps);
-        this.skypeTokenAuth().then(() => {
+        this.skypeTokenAuth().then((result) => {
             if (seq !== this.skypeTokenAuthSeq) {
+                return;
+            }
+            if (result && result.failed) {
+                this.scenarioMarker?.failScenario(FramedClientEventName.SkypeTokenAuth, {
+                    ...authProps,
+                    ExceptionDetails: `SkypeTokenAuth failed${result.status !== undefined ? ` with status ${result.status}` : ''}`
+                });
                 return;
             }
             this.scenarioMarker?.completeScenario(FramedClientEventName.SkypeTokenAuth, authProps);
@@ -148,7 +160,7 @@ class FramedClient {
         });
     }
 
-    public async skypeTokenAuth(chatToken: OmnichannelChatToken | null = null): Promise<void> {
+    public async skypeTokenAuth(chatToken: OmnichannelChatToken | null = null): Promise<SkypeTokenAuthFailure | void> {
         /* istanbul ignore next */
         this.debug && console.log(`[FramedClient][skypeAuth]`);
         this.debug && console.time('ams:skypeTokenAuth');
@@ -292,7 +304,8 @@ class FramedClient {
             if (event.data.eventName === PostMessageEventName.SkypeTokenAuth) {
                 // Resolves even on failure: initialize() does not await it, so rejecting would be unhandled.
                 if (data.requestId in this.requestCallbacks) {
-                    this.requestCallbacks[data.requestId].resolve();
+                    const failed = data.eventStatus === PostMessageEventStatus.Failure;
+                    this.requestCallbacks[data.requestId].resolve(failed ? { failed: true, status: data.error?.status } : undefined);
                     delete this.requestCallbacks[data.requestId];
                 }
             } else if (event.data.eventName === PostMessageEventName.CreateObject) {
