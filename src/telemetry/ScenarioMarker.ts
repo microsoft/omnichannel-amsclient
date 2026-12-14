@@ -38,6 +38,10 @@ class ScenarioMarker {
         this.logger.log(LogLevel.INFO, event, properties as AMSLogData);
     }
 
+    public cancelScenario(event: string): void {
+        this.telemetryEvents.delete(event);
+    }
+
     public failScenario(event: string, additionalProperties = {}): void {
         if (!this.telemetryEvents.has(event)) {
             console.warn(`'${event}' event has not started.`);

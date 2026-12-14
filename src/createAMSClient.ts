@@ -9,7 +9,7 @@ import { isBrowser } from "./utils/platform";
 // The iframe runs on the CDN origin, so its fetch calls to AMS avoid CORS issues.
 // This also fixes Safari/iOS WebView where empty baseUrl caused iframe to hang
 // (Safari doesn't fire load/error for unreachable URLs).
-const AMS_CDN_FALLBACK_URL = "https://comms.omnichannelengagementhub.com/ams";
+const AMS_CDN_FALLBACK_URL = "https://oc-cdn-ocprod.azureedge.net/livechatwidget/amsclient";
 
 interface AMSConfig {
     framedMode: boolean,
