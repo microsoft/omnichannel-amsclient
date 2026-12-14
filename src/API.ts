@@ -301,7 +301,7 @@ const getView = async (fileMetadata: FileMetadata, viewLocation: string, chatTok
     const url = viewLocation;
 
     if (!isTrustedViewLocation(url, chatToken)) {
-        throw new AMSError('AMSGetViewFailed: view location is not a trusted AMS origin', typeof url === 'string' ? url : '');
+        throw new AMSError('AMSGetViewFailed: view location is not a trusted AMS origin', typeof url === 'string' ? parseHttpOrigin(url)?.origin ?? '' : '');
     }
 
     const headers = createDefaultHeaders(chatToken.token);

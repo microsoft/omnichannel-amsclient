@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-18
+
+### Breaking changes
+
+- `getView` and `getViewStatus` reject on an HTTP failure. Before, a failed `getView` returned the error body as the file content.
+- The default iframe origin changes from `comms.omnichannelengagementhub.com` to `oc-cdn-ocprod.azureedge.net`. Add the new origin to the host CSP `frame-src` rule.
+- Stable npm builds load `<baseUrl>/<version>/iframe.html`, not `latest`. The versioned iframe must exist on the CDN before you upgrade.
+- Self-hosted framed consumers that pass their own `baseUrl` must publish `<baseUrl>/<exact version>/iframe.html` (prereleases included) before they upgrade. Before, only `<baseUrl>/latest/iframe.html` was needed.
+- `setup()` rejects if the iframe handshake does not complete. Handle the rejection.
+- A second framed client with `multiClient` disabled rejects if the default iframe ID is in use.
+
 ### Added
 
 - Expose the AMS HTTP status code on failed operations. `createObject`, `uploadDocument`, `getViewStatus` and `getView` errors now carry `status` (for example `401`) in both framed and framedless modes, and `skypeTokenAuth` errors carry it in framedless mode, so callers can detect an expired token and retry. In framed mode `skypeTokenAuth` still resolves on failure, with `{ failed: true, status }`, and `initialize()` logs that failure as a failed `FramedClientSkypeTokenAuth` scenario. Error messages are unchanged.
@@ -18,9 +29,11 @@ All notable changes to this project will be documented in this file.
 - In framed mode, new parents opt in with `replyOnFailure: true`: failed `getViewStatus`/`getView` requests reject, and `skypeTokenAuth` failures settle without rejection. For older parents the iframe preserves view failure replies without a request id, avoiding a false success with undefined file data.
 - Framed HTTP status propagation requires both the updated parent and the updated CDN iframe. Stable npm builds load `<baseUrl>/<version>/iframe.html`. Prerelease npm builds (versions with `-`) on Microsoft CDN hosts (`oc-cdn-*.azureedge.net`, the GCC host `oc-cdn-*.azureedge.us`, and the US Gov blob host) load `<baseUrl>/latest/iframe.html`, so parent and iframe versions can differ. Build metadata (`+build-1`) is ignored when the SDK decides whether a version is a prerelease, but it stays in the path, so `1.0.0+build-1` loads `<baseUrl>/1.0.0+build-1/iframe.html`. A custom `baseUrl` keeps the exact version. Until the iframe is updated, create/upload failures lack `status` and view failures can still hang.
 - `instanceof AMSError` now works in the ES5 build, so the original status and request URL are no longer lost when an error is rethrown. The `RequestPath` telemetry field is now populated, with object ids and query strings redacted.
+- Encode object IDs in AMS request paths.
 
 ### Changed
 
+- Pin GitHub Actions to full-length commit SHAs.
 - Load the exact AMS version from the regional CDN and fail if the iframe cannot initialize. Self-hosted framed consumers that pass their own `baseUrl` must publish `<baseUrl>/<exact version>/iframe.html` (prereleases included) before they upgrade. Before, only `<baseUrl>/latest/iframe.html` was needed. Without it, `setup()` rejects after the handshake timeout.
 - The default iframe origin changes from `comms.omnichannelengagementhub.com` to `oc-cdn-ocprod.azureedge.net`. Update host CSP `frame-src` rules to allow the new origin.
 - `setup()` now rejects if the iframe handshake does not complete; an iframe load event alone no longer completes setup.
@@ -37,7 +50,7 @@ All notable changes to this project will be documented in this file.
 
 ### Security
 
-- `getView` sends the AMS token only to the AMS endpoint origin or to HTTPS AMS hosts (`*.asm.skype.com`, `*.asyncgw.teams.microsoft.com`, `api.ams.gcc.teams.microsoft.com`, `api.ams.gov.teams.microsoft.us`) on the default port. It rejects other view locations with an `AMSError` and does not send the request (CWE-918).
+- `getView` sends the AMS token only to the AMS endpoint origin or to HTTPS AMS hosts (`*.asm.skype.com`, `*.asyncgw.teams.microsoft.com`, `api.ams.gcc.teams.microsoft.com`, `api.ams.gov.teams.microsoft.us`) on the default port. It rejects other view locations with an `AMSError` and does not send the request (CWE-918). The `AMSError` for a rejected view location carries only the origin, not the path or query.
 
 ## [0.2.0] - 2026-08-12
 
