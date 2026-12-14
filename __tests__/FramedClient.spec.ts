@@ -409,7 +409,32 @@ describe('FramedClient', () => {
             await respond(client, PostMessageEventName.SkypeTokenAuth, { eventStatus: PostMessageEventStatus.Failure, error: { status: 401 } });
 
             expect(resolve).toHaveBeenCalledTimes(1);
+            expect(resolve).toHaveBeenCalledWith({ failed: true, status: 401 });
             expect(reject).not.toHaveBeenCalled();
         });
+
+        it('skypeTokenAuth success should resolve without a failure marker', async () => {
+            const client = new FramedClient();
+            const resolve = jest.fn();
+            (client as any).requestCallbacks = { requestId: { resolve, reject: jest.fn() } };
+
+            await respond(client, PostMessageEventName.SkypeTokenAuth, { eventStatus: PostMessageEventStatus.Success });
+
+            expect(resolve).toHaveBeenCalledWith(undefined);
+        });
+    });
+
+    it('initialize() should log a failed SkypeTokenAuth reply as a failed scenario', async () => {
+        const client = new FramedClient();
+        (client as any).loadIframeState = LoadIframeState.Loaded;
+        const marker = { startScenario: jest.fn(), completeScenario: jest.fn(), failScenario: jest.fn(), cancelScenario: jest.fn() };
+        (client as any).scenarioMarker = marker;
+        jest.spyOn(client, 'skypeTokenAuth').mockResolvedValue({ failed: true, status: 401 });
+
+        await client.initialize({ chatToken: { chatId: '', token: '' } as any });
+        await new Promise(process.nextTick);
+
+        expect(marker.failScenario).toHaveBeenCalledWith('FramedClientSkypeTokenAuth', expect.objectContaining({ ExceptionDetails: 'SkypeTokenAuth failed with status 401' }));
+        expect(marker.completeScenario).not.toHaveBeenCalledWith('FramedClientSkypeTokenAuth', expect.anything());
     });
 });
